@@ -17,6 +17,7 @@ let depth = 0;
 let tipTarget = null;
 
 function tipModel(item) {
+  if (item.key === 'rest') return { title: item.name, lines: ['클릭하여 자세히 보기'] };
   if (item.key === 'unaccounted') {
     return { title: '미집계', rows: [['무게', format.format(item.size)]], lines: ['- AI 커넥터 조회 불가 아이템', '- 장비/룬/보석 등'] };
   }

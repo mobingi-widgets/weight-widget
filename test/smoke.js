@@ -150,6 +150,7 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   let lv = await level();
   assert.equal(lv.tiles, 36, JSON.stringify(lv));
   assert.ok(lv.rest.startsWith('그 외 47종') && !lv.up, JSON.stringify(lv));
+  assert.deepEqual(await runPage("document.querySelector('.tile[data-key=rest]').tipModel.lines"), ['클릭하여 자세히 보기']);
   await runPage("document.querySelector('.tile[data-key=rest]').click()");
   lv = await level();
   assert.ok(lv.tiles === 36 && lv.rest.startsWith('그 외 12종') && lv.up, JSON.stringify(lv));
