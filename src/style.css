@@ -68,7 +68,7 @@ body.offline #total, body.offline #bag { visibility: hidden; }
 .tile { --tile: #354d65; position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid rgba(16,19,25,.9); border-radius: 5px; background: var(--tile); text-align: left; color: var(--white); }
 .tile:hover { filter: brightness(1.18); }
 .tile > span { max-width: 100%; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile > span:last-child { padding-bottom: 5px; font-size: calc(10.5px * var(--font-scale)); opacity: .93; font-variant-numeric: tabular-nums; }
+.tile > span:last-child { padding-bottom: 5px; }
 .tile[data-group="Ingredient"] { --tile: #285d54; }
 .tile[data-group="Food"] { --tile: #64522d; }
 .tile[data-group="Consumable"] { --tile: #4a4166; }
@@ -106,3 +106,6 @@ body.mini.lock-big #mini .row { opacity: 0; }
 #up { align-self: center; padding: 0 6px; border-radius: 4px; font-size: calc(10.5px * var(--font-scale)); line-height: calc(17px * var(--font-scale));
   color: var(--soft); border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); }
 #up:hover { color: var(--white); border-color: rgba(255,255,255,.4); }
+.tile > .sub { font-size: calc(9.5px * var(--font-scale)); opacity: .78; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile > .big { font-size: calc(10.5px * var(--font-scale)); opacity: .93; font-variant-numeric: tabular-nums; }
+.tile > span:not(.nm) { margin-top: -2px; }

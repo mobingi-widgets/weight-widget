@@ -202,7 +202,7 @@ function message(window, payload) {
 }
 function publishState() {
   const rows = catalog(defaults, state.items, overrides);
-  message(win, { ...state, weights: rows, text: cfg.text });
+  message(win, { ...state, weights: rows, text: cfg.text, tileShow: { count: cfg.tileCount !== false, weight: cfg.tileWeight !== false } });
   message(settings, { weights: rows, selected: selection });
 }
 
@@ -322,6 +322,8 @@ function menuItems() {
     { id: 'text', type: 'stepper', label: '글자', value: cfg.text, unit: '%', ...TEXT, tip: '트리맵과 보관처의 글자 크기' },
     { id: 'lock-toggle', type: 'toggle', label: '자동 잠금', on: cfg.lock === true,
       tip: '오버레이 밖에서 3초 뒤 잠깁니다. 오버레이 위에서 마우스를 흔들면 풉니다.' },
+    { id: 'tileshow', type: 'segment', label: '칸 표시', tip: '트리맵 칸의 이름 아래 — 수량 · 무게, 각각 켜고 끔',
+      options: [['count', '수량', cfg.tileCount !== false], ['weight', '무게', cfg.tileWeight !== false]].map(([id, label, on]) => ({ id, label, on })) },
     { id: 'opacity', type: 'segment', label: '투명도',
       options: [1, 0.9, 0.8, 0.7, 0.6].map((o) => ({ id: String(o), label: String(Math.round(o * 100)), on: Math.abs((cfg.opacity || 1) - o) < 0.01 })) },
     { id: 'lock-small', type: 'toggle', label: '잠금 때 작게', on: cfg.lockSmall === true,
@@ -356,6 +358,12 @@ function menuAct(id, option) {
   }
   if (id === 'autostart') return autostart ? autostart.set(option === 'on') : false;
   if (id === 'lock-toggle') { lock?.toggle(); return true; }
+  if (id === 'tileshow') {
+    if (option === 'count') saveCfg({ tileCount: cfg.tileCount === false });
+    if (option === 'weight') saveCfg({ tileWeight: cfg.tileWeight === false });
+    publishState();
+    return true;
+  }
   if (id === 'opacity') {
     const o = Number(option);
     if ([1, 0.9, 0.8, 0.7, 0.6].includes(o)) { saveCfg({ opacity: o }); win?.setOpacity(o); }

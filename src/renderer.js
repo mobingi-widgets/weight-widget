@@ -45,10 +45,21 @@ function tile(item, x, y, w, h) {
   button.dataset.group = item.key === 'unaccounted' ? 'unaccounted' : item.extra ? 'other' : item.category.split('_')[0];
   Object.assign(button.style, { left: x+'%', top: y+'%', width: w+'%', height: h+'%' });
   const name = document.createElement('span');
-  const value = document.createElement('span');
+  name.className = 'nm';
   paintItemName(name, item);
-  value.textContent = format.format(item.size) + (mode === 'count' ? '개' : '');
-  button.append(name, value);
+  button.append(name);
+  // under the name (user 2026-11-30): 수량 then 무게, each shown unless turned off in ☰ 칸 표시; the measure the tiles
+  // are sized by in big, the other smaller; none where there is none (a weight not known, the 미집계 count)
+  const lines = [['count', item.cnt, (v) => format.format(v) + '개'], ['weight', item.wgt, (v) => format.format(v)]];
+  const value = document.createElement('span');
+  for (const [kind, v, text] of lines) {
+    if (v == null || state.tileShow?.[kind] === false) continue;
+    const line = document.createElement('span');
+    line.className = kind === mode ? 'big' : 'sub';
+    line.textContent = text(v);
+    if (kind === mode) value.textContent = line.textContent;
+    button.append(line);
+  }
   button.tipModel = tipModel(item);
   button.setAttribute('aria-label', item.name + ' · ' + value.textContent);
   button.onclick = () => { if (item.key === 'rest') { depth += 1; selected = null; render(); } else select(item); };
@@ -138,7 +149,8 @@ function render() {
     return;
   }
 
-  const ranked = items.map((item) => ({ ...item, size: mode === 'count' ? item.count : (item.weight ?? 0) * item.count }))
+  const ranked = items.map((item) => ({ ...item, size: mode === 'count' ? item.count : (item.weight ?? 0) * item.count,
+    cnt: item.count, wgt: item.weight == null ? null : item.weight * item.count }))
     .filter((item) => item.size > 0).sort((a, b) => b.size - a.size || a.name.localeCompare(b.name, 'ko'));
   const total = ranked.reduce((sum, item) => sum + item.size, 0);
   if (depth * PER >= ranked.length) depth = 0;            // (fewer items since - the group is gone)
@@ -160,12 +172,14 @@ function render() {
   let tiles = shown.slice(0, PER);
   if (shown.length > tiles.length) {
     const rest = shown.slice(tiles.length);
-    tiles.push({ key: 'rest', extra: true, name: '그 외 ' + rest.length + '종', size: rest.reduce((n, item) => n + item.size, 0) });
+    const known = rest.filter((item) => item.wgt != null);
+    tiles.push({ key: 'rest', extra: true, name: '그 외 ' + rest.length + '종', size: rest.reduce((n, item) => n + item.size, 0),
+      cnt: rest.reduce((n, item) => n + item.cnt, 0), wgt: known.length ? known.reduce((n, item) => n + item.wgt, 0) : null });
   }
   // the bag's weight no item explains (user 2026-11-30): a tile of its own, among the others by its size
   const unaccounted = !depth && mode === 'weight' && selectedLocation === 'inventory' && state.inventory ? state.inventory.current - total : 0;
   if (unaccounted > 0.001) {
-    tiles = [...tiles, { key: 'unaccounted', extra: true, name: '미집계', size: unaccounted }].sort((a, b) => b.size - a.size);
+    tiles = [...tiles, { key: 'unaccounted', extra: true, name: '미집계', size: unaccounted, cnt: null, wgt: unaccounted }].sort((a, b) => b.size - a.size);
   }
   $('blank').hidden = true;
   map.hidden = false;

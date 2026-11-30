@@ -73,8 +73,13 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   assert.equal(await runPage("document.querySelectorAll('[title], #edit, #blank-action').length"), 0);
   assert.equal(await runPage("document.querySelector('.tile[data-group=unaccounted]').tipModel.rows[0][1]"), '1.25');
   assert.deepEqual(await runPage("document.querySelector('.tile[data-group=unaccounted]').tipModel.lines"), ['- AI 커넥터 조회 불가 아이템', '- 장비/룬/보석 등']);
+  // a tile: its name, then 수량 (smaller) and 무게 (big - the tiles are sized by weight) - user 2026-11-30
+  assert.deepEqual(await runPage("(() => { const t = [...document.querySelectorAll('.tile')].find((b) => b.textContent.startsWith('상급 항마석 가루')); return [...t.children].map((c) => [c.className, c.textContent]); })()"), [['nm', '상급 항마석 가루'], ['sub', '320개'], ['big', '3.2']]);
   await capture(win, 'overlay');
   await runPage("document.querySelector('[data-mode=count]').click()");
+  // sized by count: the same order, 수량 big and 무게 smaller
+  assert.deepEqual(await runPage("(() => { const t = [...document.querySelectorAll('.tile')].find((b) => b.textContent.startsWith('상급 항마석 가루')); return [...t.children].map((c) => [c.className, c.textContent]); })()"), [['nm', '상급 항마석 가루'], ['big', '320개'], ['sub', '3.2']]);
+  await capture(win, 'overlay-count');
   assert.equal(await runPage("document.querySelectorAll('.tile[data-group=unaccounted]').length"), 0);   // (counts: no weight part)
   await runPage("document.querySelector('[data-mode=weight]').click()");
   opacityCalls.length = 0;
@@ -91,7 +96,7 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   const menuWindow = await waitFor(menu, 'open menu');
   const runMenu = (source) => menuWindow.webContents.executeJavaScript(source);
   await waitFor(() => runMenu("document.querySelectorAll('.row.stepper').length === 2"), 'menu scale and text options');
-  for (const label of ['개발 버전입니다', '아이템 무게 설정', '알림', '자동 잠금', '투명도', '잠금 때 작게']) {
+  for (const label of ['개발 버전입니다', '아이템 무게 설정', '알림', '자동 잠금', '투명도', '잠금 때 작게', '칸 표시']) {
     assert.equal(await runMenu(`document.body.textContent.includes(${JSON.stringify(label)})`), true);
   }
   await capture(menuWindow, 'menu');
