@@ -10,6 +10,10 @@ let selectedLocation = 'inventory';
 let mode = 'weight';
 let chosenMode = false;
 let selected = null;
+// 그 외 N종 clicked (user 2026-11-30): the treemap redrawn with that group only - depth 1 = items 36-70 and its own
+// 그 외 for the rest, and so on; "‹ 전체" by the total goes back to the top
+const PER = 35;
+let depth = 0;
 let tipTarget = null;
 
 function tipModel(item) {
@@ -46,7 +50,7 @@ function tile(item, x, y, w, h) {
   button.append(name, value);
   button.tipModel = tipModel(item);
   button.setAttribute('aria-label', item.name + ' · ' + value.textContent);
-  button.onclick = () => select(item);
+  button.onclick = () => { if (item.key === 'rest') { depth += 1; selected = null; render(); } else select(item); };
   map.append(button);
 }
 
@@ -136,9 +140,14 @@ function render() {
   const ranked = items.map((item) => ({ ...item, size: mode === 'count' ? item.count : (item.weight ?? 0) * item.count }))
     .filter((item) => item.size > 0).sort((a, b) => b.size - a.size || a.name.localeCompare(b.name, 'ko'));
   const total = ranked.reduce((sum, item) => sum + item.size, 0);
-  $('total').textContent = format.format(total) + (mode === 'count' ? '개' : '');
-  $('total').tipModel = mode === 'count' ? { title: '보관처 수량 합계' }
-    : { title: '확인된 무게 합계', lines: ['개당 무게를 확인한 품목만 합산합니다.'] };
+  if (depth * PER >= ranked.length) depth = 0;            // (fewer items since - the group is gone)
+  const shown = ranked.slice(depth * PER);                // this level: the group zoomed into (all at the top)
+  const shownTotal = depth ? shown.reduce((sum, item) => sum + item.size, 0) : total;
+  $('total').textContent = format.format(shownTotal) + (mode === 'count' ? '개' : '');
+  $('total').tipModel = depth ? { title: `그 외 ${shown.length}종 합계` }
+    : mode === 'count' ? { title: '보관처 수량 합계' }
+      : { title: '확인된 무게 합계', lines: ['개당 무게를 확인한 품목만 합산합니다.'] };
+  $('up').hidden = !depth;
   if (!ranked.length) {
     selected = null;
     api.send('select', null);
@@ -147,13 +156,13 @@ function render() {
     return;
   }
 
-  let tiles = ranked.slice(0, 35);
-  if (ranked.length > tiles.length) {
-    const rest = ranked.slice(tiles.length);
+  let tiles = shown.slice(0, PER);
+  if (shown.length > tiles.length) {
+    const rest = shown.slice(tiles.length);
     tiles.push({ key: 'rest', extra: true, name: '그 외 ' + rest.length + '종', size: rest.reduce((n, item) => n + item.size, 0) });
   }
   // the bag's weight no item explains (user 2026-11-30): a tile of its own, among the others by its size
-  const unaccounted = mode === 'weight' && selectedLocation === 'inventory' && state.inventory ? state.inventory.current - total : 0;
+  const unaccounted = !depth && mode === 'weight' && selectedLocation === 'inventory' && state.inventory ? state.inventory.current - total : 0;
   if (unaccounted > 0.001) {
     tiles = [...tiles, { key: 'unaccounted', extra: true, name: '미집계', size: unaccounted }].sort((a, b) => b.size - a.size);
   }
@@ -163,8 +172,10 @@ function render() {
   select(tiles.find((item) => item.key === selected) || tiles[0]);
 }
 
-for (const button of document.querySelectorAll('[data-location]')) button.onclick = () => { selectedLocation = button.dataset.location; selected = null; render(); };
-for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => { mode = button.dataset.mode; chosenMode = true; render(); };
+for (const button of document.querySelectorAll('[data-location]')) button.onclick = () => { selectedLocation = button.dataset.location; selected = null; depth = 0; render(); };
+for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => { mode = button.dataset.mode; chosenMode = true; depth = 0; render(); };
+$('up').onclick = () => { depth = 0; selected = null; render(); };
+$('up').tipModel = { title: '전체 보기' };
 const menu = $('menu');
 menu.tipModel = { title: '메뉴', lines: ['클릭하면 메뉴를 엽니다.', '끌어서 위치를 옮깁니다.'] };
 function showTip(target) {

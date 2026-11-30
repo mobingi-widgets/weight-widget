@@ -139,6 +139,30 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   win.webContents.send('weight-state', { type: 'mini', on: false });
   win.setBounds(fullBounds);
   await waitFor(() => runPage("!document.body.classList.contains('mini')"), 'small line off');
+
+  // 그 외 N종 (user 2026-11-30): 80 items in a storage - 35 tiles and 그 외 45종; clicked: that group alone (35 and
+  // 그 외 10종), again: the last 10; "‹ 전체" back to the top
+  const many = readItems(Array.from({ length: 80 }, (_, i) => ({ ...raw, DisplayName: `예시 재료 ${i + 1}`, Location: 'character_storage', Count: 200 - i })));
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: [...fixture, ...many], inventory: { current: 9, max: 45 } });
+  await runPage("document.querySelector('[data-location=character_storage]').click()");
+  await runPage("document.querySelector('[data-mode=count]').click()");
+  const level = () => runPage("({ tiles: document.querySelectorAll('.tile').length, rest: document.querySelector('.tile[data-key=rest]')?.textContent || null, up: !document.querySelector('#up').hidden, total: document.querySelector('#total').textContent })");
+  let lv = await level();
+  assert.equal(lv.tiles, 36, JSON.stringify(lv));
+  assert.ok(lv.rest.startsWith('그 외 47종') && !lv.up, JSON.stringify(lv));
+  await runPage("document.querySelector('.tile[data-key=rest]').click()");
+  lv = await level();
+  assert.ok(lv.tiles === 36 && lv.rest.startsWith('그 외 12종') && lv.up, JSON.stringify(lv));
+  await capture(win, 'zoom');
+  await runPage("document.querySelector('.tile[data-key=rest]').click()");
+  lv = await level();
+  assert.ok(lv.tiles === 12 && lv.rest === null && lv.up, JSON.stringify(lv));
+  await runPage("document.querySelector('#up').click()");
+  lv = await level();
+  assert.ok(lv.tiles === 36 && !lv.up, JSON.stringify(lv));
+  await runPage("document.querySelector('[data-mode=weight]').click()");
+  await runPage("document.querySelector('[data-location=account_storage]').click()");
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
   await openMenu();
   await runMenu("Array.from(document.querySelectorAll('.row.item')).find(row => row.textContent.includes('아이템 무게 설정')).click()");
   const card = await waitFor(() => settings() && !settings().webContents.isLoading() && settings().isVisible() && settings(), 'open modal');
