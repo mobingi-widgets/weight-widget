@@ -19,11 +19,21 @@ const applogUiLib = require('./shared/applog-ui');
 const lockLib = require('./shared/lock');
 const tipLib = require('./tip-ui');
 const { create: createDragKeys } = require('./shared/dragkeys');
+const updater = require('./shared/updater');
+const trayState = require('./shared/tray-state');
+const nogameLib = require('./shared/nogame');
+const autostartLib = require('./shared/autostart');
 const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
 const { snapshot } = require('./connector');
 const defaults = indexDefaults(require('./weights.json').items);
 
-app.setName('weight-widget-dev');
+const NAME = '무게추';
+const ROOT = path.join(__dirname, '..');
+const ASSETS = path.join(ROOT, 'assets');
+// a developer's copy (a git checkout or worktree - a .git here): no updates, nothing written to the update state it
+// would share with the installed copy - ☰ says "개발 버전입니다"
+const DEV = fs.existsSync(path.join(ROOT, '.git'));
+app.setName('weight-widget');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 if (smoke) app.setPath('userData', path.dirname(smoke));
 
@@ -36,6 +46,10 @@ const stepped = (value, range, fallback = 100) => {
   return Number.isFinite(n) && n >= range.min && n <= range.max && n % range.step === 0 ? n : fallback;
 };
 let win, settings, tray, tracker, hit, dock, menu, tip, toast, applog, logUi, lock;
+let uui = null;            // updates (update-ui.js)
+let noGame = null;         // 게임 없을 때 (nogame.js)
+let autostart = null;      // 부팅 시 자동 실행 (autostart.js - the installed copy only)
+let trayUi = null;         // the tray icon's state (tray-state.js)
 let layerTimer;
 let game = { found: false };
 let cfg = {};
@@ -76,6 +90,36 @@ function saveCfg(patch) {
   cfg = next;
 }
 
+// From the GitHub releases of mobingi-widgets/weight-widget: update-ui.js (the window, the steps) on updater.js (signed,
+// strictly newer only), as the other overlays. Never installs or restarts by itself; a source run only reports.
+function makeUpdateUi() {
+  return require('./shared/update-ui').create({
+    dir: ASSETS, repo: 'weight-widget', app: 'weight-widget', version: app.getVersion(), title: NAME,
+    userData: app.getPath('userData'), dev: () => DEV,
+    canInstall: () => app.isPackaged && !DEV,
+    stageRoot: () => path.join(process.resourcesPath, '.update'),
+    previousDir: () => path.join(process.resourcesPath, '.update', 'previous'),
+    installOpts: () => ({ appDir: path.join(process.resourcesPath, 'app'), keep: [], launch: process.execPath, launchCwd: path.dirname(process.execPath),
+      launchArgs: autoHidden() ? autostartLib.FLAG : '' }),
+    cfg: () => cfg, saveCfg, near: gameRect, avoid: overlayRects,
+    page: (m) => { if (m.type === 'update-toast') toast?.notify({ text: m.text, level: m.level || 'info' }); else message(win, m); },
+    quit: () => app.quit(),
+    zoom: scale,
+  });
+}
+const markHealthy = () => { if (!DEV) updater.markHealthy(path.join(app.getPath('userData'), 'update-ok.json'), app.getVersion()); };
+
+// 게임 없을 때 [숨김 | 창] (nogame.js): with no game the overlay already sits in the work area as a window - 숨김 hides it
+const autoHidden = () => !!noGame?.hidden();
+function updateTray() {
+  trayUi?.update({ hidden: hidden || autoHidden(), why: !hidden && autoHidden() ? '게임 없음' : '', problem: state.phase === 'error' ? 'AI 커넥터' : '' });
+}
+function trayClick() {
+  if (hidden) setShown(true);
+  else if (autoHidden()) { noGame.reveal(); place(); updateTray(); }
+  else setShown(false);
+}
+
 function logLine(level, messageText, detail) {
   try { return applog?.log(level, '무게추', messageText, detail); } catch { return null; }
 }
@@ -86,7 +130,7 @@ function openLog(id) {
 }
 
 function askNotice(mode) {
-  return consent.ask({ dir: __dirname, title: '무게추 — 이용 안내', mode, zoom: scale(),
+  return consent.ask({ dir: __dirname, iconDir: ASSETS, title: '무게추 — 이용 안내', mode, zoom: scale(), onShown: markHealthy,
     near: gameRect, avoid: overlayRects, seen: cfg.notice || 0 });
 }
 
@@ -111,7 +155,7 @@ function gameRect() {
 function place() {
   if (!win || win.isDestroyed() || dock?.active()) return;
   const g = gameRect();
-  if (hidden || (game.found && game.minimized && !modal() && !menu?.isOpen())) {
+  if (hidden || autoHidden() || (game.found && game.minimized && !modal() && !menu?.isOpen())) {
     win.hide();
     tip?.show(null);
     toast?.place();
@@ -181,6 +225,7 @@ async function refresh(manual = false) {
   } finally {
     pending = false;
     publishState();
+    updateTray();
   }
 }
 
@@ -195,6 +240,7 @@ function startTracker() {
     try { next = JSON.parse(line); } catch { return; }
     if (next.type === 'keys') { keys.feed(next); return; }
     game = next;
+    noGame?.tick(!!game.found);
     place();
   });
   tracker.on('exit', () => { game = { found: false }; place(); });
@@ -250,7 +296,9 @@ function openSettings() {
 function setShown(on) {
   hidden = !on;
   if (hidden && modal()) settings.close();
+  if (on) noGame?.reveal();
   place();
+  updateTray();
 }
 function menuItems() {
   return [
@@ -264,11 +312,15 @@ function menuItems() {
     { id: 'lock-toggle', type: 'toggle', label: '자동 잠금', on: cfg.lock === true,
       tip: '오버레이 밖에서 3초 뒤 잠깁니다. 오버레이 위에서 마우스를 흔들면 풉니다.' },
     ...(toast?.menuItems() ?? []),
-    { type: 'line', label: '업데이트', value: '개발 버전입니다', disabled: true, tip: '로컬 개발판' },
+    { id: 'nogame', type: 'segment', label: '게임 없을 때', tip: '게임 창을 찾지 못할 때 — 숨김: 트레이 아이콘만 · 창: 그대로 표시',
+      options: [['hide', '숨김'], ['window', '창']].map(([id, label]) => ({ id, label, on: cfg.noGame === id })) },
     { id: 'visibility', type: 'item', label: hidden ? '보이기' : '숨기기' },
+    { type: 'sep' },
+    ...(uui?.menuItems() ?? []),
     { type: 'sep' },
     { type: 'bar', buttons: [
       { id: 'notice', icon: 'info', label: '이용 안내 보기' },
+      ...(autostart ? [autostart.button()] : []),
       { id: 'applog', icon: 'log', label: '앱 로그 보기' },
       ...(toast?.barButtons() ?? []),
     ], end: { id: 'quit', icon: 'power', text: '종료', label: '종료' } },
@@ -281,7 +333,13 @@ function menuAct(id, option) {
     else publishState();
     return true;
   }
+  if (id.startsWith('upd-')) return uui ? uui.menuAct(id) : false;
   if (id.startsWith('toast-')) return toast?.menuAct(id, option);
+  if (id === 'nogame') {
+    if (option === 'hide' || option === 'window') { saveCfg({ noGame: option }); noGame?.setting(option); place(); updateTray(); }
+    return true;
+  }
+  if (id === 'autostart') return autostart ? autostart.set(option === 'on') : false;
   if (id === 'lock-toggle') { lock?.toggle(); return true; }
   if (id === 'lock-release') return lock?.menuAct(id);
   if (id === 'notice') setImmediate(() => void askNotice('view'));
@@ -300,22 +358,10 @@ function openMenu() {
     anchor: { x: p.x, y: p.y + 5, right: true, beside: win.getBounds() } });
 }
 
-function trayIcon() {
-  const pixels = Buffer.alloc(16 * 16 * 4);
-  for (let y = 2; y < 15; y++) {
-    const inset = y < 6 ? 5 : y < 8 ? 4 : 2;
-    for (let x = inset; x < 16 - inset; x++) {
-      if (y < 5 && x > 5 && x < 10) continue;
-      pixels.set([106, 193, 114, 255], (y * 16 + x) * 4);
-    }
-  }
-  return nativeImage.createFromBitmap(pixels, { width: 16, height: 16 });
-}
-
 function createWindow() {
   win = new BrowserWindow({ width: WIDTH, height: HEIGHT, backgroundColor: '#00000000', show: false, frame: false,
     transparent: true, hasShadow: false, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
-    title: '무게추', icon: trayIcon(), webPreferences: prefs() });
+    title: NAME, icon: path.join(ASSETS, 'icon.png'), webPreferences: prefs() });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setIgnoreMouseEvents(true, { forward: true });
   safePage(win);
@@ -335,7 +381,7 @@ function createWindow() {
       win.setIgnoreMouseEvents(!on, { forward: true });
       if (!on && !smoke) tip?.show(null);
     } });
-  dock = dockLib.create({ win, name: 'weight-widget-dev', title: '무게추', gameRect, appMode: () => !gameRect(),
+  dock = dockLib.create({ win, name: smoke ? 'weight-widget-test' : 'weight-widget', title: NAME, gameRect, appMode: () => !gameRect(),
     dock: () => cfg.dock, valign: () => cfg.valign, cursor: () => screen.getCursorScreenPoint(), keys,
     onState: ({ on }) => {
       if (on) interactive = true;
@@ -348,6 +394,8 @@ function createWindow() {
   return win.loadFile(path.join(__dirname, 'index.html')).then(() => {
     overlayReady = true;
     publishState();
+    uui?.pageState();
+    markHealthy();           // an update waits for this, else it rolls back
     place();
   });
 }
@@ -386,20 +434,39 @@ ipcMain.handle('weight-edit', (event, key, value) => {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (win) setShown(true); });
+  app.on('second-instance', (_event, argv) => { if (win && !autostartLib.quiet(argv)) setShown(true); });
   app.on('window-all-closed', () => {});
   app.whenReady().then(async () => {
     cfg = load('overlay.json', {});
-    cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT) };
+    cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT),
+      noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true };
+    uui = makeUpdateUi();
+    if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }
+    if (process.env.MOBINGI_UPDATE_SELFTEST) { await uui.selfTest(process.env.MOBINGI_UPDATE_SELFTEST); return; }
     const noticeVersion = consent.noticeVersion(__dirname);
     if ((cfg.notice || 0) < noticeVersion) {
-      const accepted = await askNotice('ask');
+      // first run, or a newer notice: ask before anything starts; with the old version kept aside (an update), offer
+      // going back instead of quitting
+      const accepted = await askNotice(app.isPackaged && !DEV && uui.hasPrevious() ? 'guard' : 'ask');
+      if (accepted === 'rollback') { uui.rollback(); return; }
       if (accepted !== true) { app.quit(); return; }
       saveCfg({ notice: noticeVersion, noticeAt: new Date().toISOString() });
     }
     overrides = cleanOverrides(load('weight-overrides.json', {}).items);
-    applog = applogLib.create({ dir: file('logs'), app: 'weight-widget', version: app.getVersion(), dev: true });
-    logLine('info', '시작했습니다');
+    applog = applogLib.create({ dir: file('logs'), app: 'weight-widget', version: app.getVersion(), dev: DEV });
+    logLine('info', `시작 · ${app.getVersion()}`);
+    autostart = autostartLib.create({
+      name: 'mobingi-weight-widget', installed: () => app.isPackaged, exe: () => process.execPath,
+      want: () => cfg.autostart === true, save: (on) => saveCfg({ autostart: on }),
+      onFail: (_kind, text) => toast?.notify({ text, level: 'warn' }),
+      login: { get: (o) => app.getLoginItemSettings(o), set: (o) => app.setLoginItemSettings(o) },
+    });
+    if (!smoke) autostart.sync();
+    noGame = nogameLib.create({
+      setting: () => cfg.noGame, quiet: !smoke && autostartLib.quiet(process.argv), setMode: () => {},
+      onHide: () => { if (modal()) settings.close(); place(); updateTray(); },
+      onShow: () => { place(); updateTray(); },
+    });
     await createWindow();
     tip = tipLib.create({ overlay: win, zoom: () => overlayZoom, text: () => cfg.text / 100, prefs: prefs(),
       under: () => { if (toast?.window()?.isVisible()) toast.window().moveTop(); raiseDialogs(); } });
@@ -417,11 +484,16 @@ else {
       app.quit();
       return;
     }
-    tray = new Tray(trayIcon());
-    tray.setToolTip('무게추 · 개발 버전');
-    tray.on('click', () => setShown(!win.isVisible()));
+    tray = new Tray(nativeImage.createFromPath(path.join(ASSETS, 'tray.png')));
+    trayUi = trayState.create({ tray, dir: ASSETS, name: NAME });
+    updateTray();
+    tray.on('click', trayClick);
     tray.on('right-click', () => tray.popUpContextMenu(ctxmenu.toNative(menuItems(), menuAct)));
     startTracker();
+    setInterval(() => noGame.tick(!!game.found), 1000);
+    uui.start();
+    setTimeout(() => uui.afterStart(), 4000);      // "x.y.z로 업데이트됨" / "되돌렸습니다" once the toasts are up
+    if (app.isPackaged) setTimeout(() => updater.cleanup(path.join(process.resourcesPath, '.update'), app.getVersion()), 90 * 1000);
     await refresh();
   }).catch((error) => { console.error(error.stack); app.exit(1); });
 }

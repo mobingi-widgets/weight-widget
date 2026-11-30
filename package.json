@@ -1,13 +1,17 @@
 {
   "name": "weight-widget",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
+  "description": "무게추 — 마비노기 모바일 보관처별 무게·수량 트리맵 오버레이 (AI 커넥터 무료 조회만)",
   "main": "src/main.js",
   "scripts": {
-    "test": "node --test test/model.test.js && node test/page.js",
+    "start": "electron .",
+    "test": "node --test test/model.test.js test/connector.test.js && node test/page.js",
     "test:page": "node test/page.js"
   },
   "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.0",
     "electron": "45.3.1"
   }
 }

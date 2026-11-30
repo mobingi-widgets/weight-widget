@@ -10,7 +10,6 @@ const root = path.join(__dirname, '..');
 const installed = [
   process.env.WEIGHT_WIDGET_ELECTRON,
   path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'),
-  path.join(root, '..', 'homework-helper', 'node_modules', 'electron', 'dist', 'electron.exe'),
 ].find((candidate) => candidate && fs.existsSync(candidate));
 if (!installed) throw new Error('Electron is required (WEIGHT_WIDGET_ELECTRON or local dependencies).');
 

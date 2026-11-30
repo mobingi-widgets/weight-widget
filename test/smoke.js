@@ -40,6 +40,13 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await waitFor(() => runTip("document.querySelector('#tip').textContent.includes('다시 조회')").catch(() => false), 'connector tooltip');
   assert.equal(tooltip.isFocusable(), false);
 
+  // the connector off (exit 5): quiet - a dim "—", no "!", why in the tooltip
+  chooseFixture({ phase: 'off', error: '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.', items: [], inventory: null });
+  await waitFor(() => runPage("document.querySelector('#coverage-label').textContent === '—'"), 'connector off');
+  assert.equal(await runPage("document.querySelector('#coverage').classList.contains('dim') && !document.querySelector('#coverage').classList.contains('bad')"), true);
+  assert.equal(await runPage("document.querySelector('#blank-mark').textContent"), '—');
+  assert.equal(await runPage("document.querySelector('#coverage').tipModel.title"), 'AI 커넥터 꺼짐');
+
   const raw = { DisplayName: '<color=#FFC448>생명의 마나석</color>', Category: 'Ingredient', CategoryDisplayName: '재료', Count: 100 };
   const fixture = readItems(['inventory', 'character_storage', 'account_storage'].map((Location) => ({ ...raw, Location })));
   fixture.push(...readItems([

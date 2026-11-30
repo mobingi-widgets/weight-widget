@@ -213,6 +213,9 @@ menu.onclick = () => { if (!moved) api.send('menu'); moved = false; };
 window.watchHitRects('.head button,.panel', (rects) => api.send('hits', rects));
 api.subscribe((next) => {
   if (next.type === 'lock') { if (next.state !== 'open') showTip(null); return; }
+  // a newer release is out: a dot on the ☰ (installing is in its menu)
+  if (next.type === 'update') { $('menu').classList.toggle('upd', !!next.version); return; }
+  if (next.type) return;
   document.documentElement.style.setProperty('--font-scale', String(next.text / 100));
   state = next;
   render();
