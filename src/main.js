@@ -22,6 +22,7 @@ const { create: createDragKeys } = require('./shared/dragkeys');
 const updater = require('./shared/updater');
 const trayState = require('./shared/tray-state');
 const nogameLib = require('./shared/nogame');
+const autoreadLib = require('./autoread');
 const autostartLib = require('./shared/autostart');
 const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
 const { snapshot } = require('./connector');
@@ -64,7 +65,11 @@ let hidden = false;
 let overrides = Object.create(null);
 let state = { phase: 'loading', items: [], inventory: null };
 let selection = null;
-let pending = false;
+let lockState = 'open';
+let readLog = null;        // the last "보관처를 조회했습니다" log line (the manual read's toast links it)
+// 자동 조회 (☰, user 2026-12-01) - the timing in autoread.js, the read here (refresh)
+const reads = autoreadLib.create({ read: (kind) => refresh(kind), seconds: () => cfg.autoRead,
+  game: () => !!game.found, paused: () => hidden });
 
 // the 2 s raise, only where the order is wrong (user 2026-12-01: the flicker - shared/zorder.js; gamewin.ps1 "zorder")
 const zorder = require('./shared/zorder').create({
@@ -217,26 +222,39 @@ function connectorText(error) {
   }
 }
 
-async function refresh(manual = false) {
-  if (pending) return;
-  pending = true;
-  state = { ...state, phase: 'loading', error: null };
-  publishState();
+// one read (autoread.js decides when): kind 'start' | 'auto' | 'unlock' | 'manual' | 'recover' -> 'ok' | 'off' | 'error'.
+// The ones the user did not ask for stay quiet: no "조회 중" over the numbers, no repaint (or tooltip closed) when
+// nothing changed, and a log line only when the outcome changes - not one every few seconds.
+async function refresh(kind) {
+  const loud = kind === 'manual' || kind === 'start';
+  const before = state;
+  if (!before.updatedAt) { state = { ...state, phase: 'loading', error: null }; publishState(); }
+  let result;
   try {
     const next = await snapshot();
     state = { ...next, phase: 'ready', updatedAt: Date.now() };
-    const entry = logLine('info', '보관처를 조회했습니다');
-    if (manual) toast?.notify({ text: '보관처를 조회했습니다', level: 'info', log: entry?.id });
+    if (loud || before.phase !== 'ready') readLog = logLine('info', '보관처를 조회했습니다');
+    result = 'ok';
   } catch (error) {
     // the connector off (exit 5) is quiet: a dim mark, why in its tooltip, one info line in the log - no "!"
     const off = error.status === 'off';
     state = { ...state, phase: off ? 'off' : 'error', error: connectorText(error) };
-    logLine(off ? 'info' : 'warn', '보관처를 조회하지 못했습니다', `${error.status || 'bad'} · ${error.message}`);
-  } finally {
-    pending = false;
-    publishState();
-    updateTray();
+    if (loud || before.phase !== state.phase || before.error !== state.error) {
+      logLine(off ? 'info' : 'warn', '보관처를 조회하지 못했습니다', `${error.status || 'bad'} · ${error.message}`);
+    }
+    result = off ? 'off' : 'error';
   }
+  const same = before.phase === state.phase && before.error === state.error && before.updatedAt &&
+    JSON.stringify([before.items, before.inventory]) === JSON.stringify([state.items, state.inventory]);
+  if (!same) { publishState(); updateTray(); }
+  return result;
+}
+
+// ☰ 다시 조회: within the 5 s cool-down only "N초 전 조회했습니다"
+async function readNow() {
+  const r = await reads.request('manual');
+  if (r.ago !== undefined) toast?.notify({ text: `${Math.max(1, Math.round(r.ago / 1000))}초 전 조회했습니다`, level: 'info' });
+  else if (r.status === 'ok') toast?.notify({ text: '보관처를 조회했습니다', level: 'info', log: readLog?.id });
 }
 
 function startTracker() {
@@ -315,7 +333,9 @@ function menuItems() {
   return [
     ...(lock?.topItems() ?? []),
     { type: 'title', label: '무게추' },
-    { id: 'refresh', type: 'item', label: '다시 조회', disabled: pending, tip: 'AI 커넥터에서 세 보관처와 가방 무게를 읽습니다.' },
+    { id: 'refresh', type: 'item', label: '다시 조회', disabled: reads.busy(), tip: 'AI 커넥터에서 세 보관처와 가방 무게를 읽습니다.' },
+    { id: 'autoread', type: 'segment', label: '자동 조회', tip: '보관처를 다시 읽는 간격 — 게임이나 AI 커넥터가 꺼져 있으면 쉼',
+      options: autoreadLib.INTERVALS.map((n) => ({ id: String(n), label: n + '초', on: autoreadLib.interval(cfg.autoRead) === n })) },
     { id: 'settings', type: 'item', label: '아이템 무게 설정', tip: '기본값을 확인하거나 개당 무게를 보정합니다.' },
     { type: 'sep' },
     { id: 'scale', type: 'stepper', label: '배율', value: cfg.scale, unit: '%', ...SCALE, tip: '위젯·메뉴·설정 창 전체 크기' },
@@ -369,11 +389,15 @@ function menuAct(id, option) {
     if ([1, 0.9, 0.8, 0.7, 0.6].includes(o)) { saveCfg({ opacity: o }); win?.setOpacity(o); }
     return true;
   }
+  if (id === 'autoread') {
+    if (autoreadLib.INTERVALS.includes(Number(option))) saveCfg({ autoRead: Number(option) });
+    return true;
+  }
   if (id === 'lock-small') { saveCfg({ lockSmall: cfg.lockSmall !== true }); place(); return true; }
   if (id === 'lock-release') return lock?.menuAct(id);
   if (id === 'notice') setImmediate(() => void askNotice('view'));
   if (id === 'applog') setImmediate(() => openLog());
-  if (id === 'refresh') void refresh(true);
+  if (id === 'refresh') void readNow();
   if (id === 'settings') setImmediate(() => { setShown(true); openSettings(); });
   if (id === 'visibility') setShown(hidden);
   if (id === 'quit') app.quit();
@@ -402,7 +426,12 @@ function createWindow() {
     win, zoom: () => overlayZoom, ipc: ipcMain, toPage: (data) => message(win, data),
     enabled: () => cfg.lock === true, save: (on) => saveCfg({ lock: on }), appMode: () => !gameRect(),
     blocked: () => !!(menu?.isOpen() || dock?.active() || modal() || logUi?.window()?.isVisible()),
-    onState: () => { tip?.show(null); place(); }, opacity: () => cfg.opacity || 1, side: () => cfg.dock === 'left' ? 'left' : 'right',
+    onState: (now) => {
+      tip?.show(null);
+      place();
+      if (lockState !== 'open' && now === 'open') void reads.request('unlock');     // 잠금 해제 = one read (cool-down applies)
+      lockState = now;
+    }, opacity: () => cfg.opacity || 1, side: () => cfg.dock === 'left' ? 'left' : 'right',
   });
   hit = hitpoll.create({ win, zoom: () => overlayZoom, hold: () => dock?.active(), get: () => interactive,
     sample: (point) => lock.sample(point), locked: () => lock.locked(),
@@ -469,7 +498,8 @@ else {
   app.whenReady().then(async () => {
     cfg = load('overlay.json', {});
     cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT), opacity: [0.9, 0.8, 0.7, 0.6].includes(cfg.opacity) ? cfg.opacity : 1,
-      noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true, lockSmall: cfg.lockSmall === true };
+      noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true, lockSmall: cfg.lockSmall === true,
+      autoRead: autoreadLib.interval(cfg.autoRead) };
     uui = makeUpdateUi();
     if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }
     if (process.env.MOBINGI_UPDATE_SELFTEST) { await uui.selfTest(process.env.MOBINGI_UPDATE_SELFTEST); return; }
@@ -520,11 +550,11 @@ else {
     tray.on('click', trayClick);
     tray.on('right-click', () => tray.popUpContextMenu(ctxmenu.toNative(menuItems(), menuAct)));
     startTracker();
-    setInterval(() => noGame.tick(!!game.found), 1000);
+    setInterval(() => { noGame.tick(!!game.found); void reads.tick(); }, 1000);
     uui.start();
     setTimeout(() => uui.afterStart(), 4000);      // "x.y.z로 업데이트됨" / "되돌렸습니다" once the toasts are up
     if (app.isPackaged) setTimeout(() => updater.cleanup(path.join(process.resourcesPath, '.update'), app.getVersion()), 90 * 1000);
-    await refresh();
+    await reads.request('start');
   }).catch((error) => { console.error(error.stack); app.exit(1); });
 }
 app.on('before-quit', () => { clearInterval(layerTimer); hit?.stop(); tracker?.kill(); applog?.close(); });
