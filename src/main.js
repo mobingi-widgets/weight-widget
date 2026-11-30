@@ -322,6 +322,8 @@ function menuItems() {
     { id: 'text', type: 'stepper', label: '글자', value: cfg.text, unit: '%', ...TEXT, tip: '트리맵과 보관처의 글자 크기' },
     { id: 'lock-toggle', type: 'toggle', label: '자동 잠금', on: cfg.lock === true,
       tip: '오버레이 밖에서 3초 뒤 잠깁니다. 오버레이 위에서 마우스를 흔들면 풉니다.' },
+    { id: 'opacity', type: 'segment', label: '투명도',
+      options: [1, 0.9, 0.8, 0.7, 0.6].map((o) => ({ id: String(o), label: String(Math.round(o * 100)), on: Math.abs((cfg.opacity || 1) - o) < 0.01 })) },
     { id: 'lock-small', type: 'toggle', label: '잠금 때 작게', on: cfg.lockSmall === true,
       tip: '잠긴 동안 한 줄로 — 가방 % · 내 창고 · 계정창고 무게' },
     ...(toast?.menuItems() ?? []),
@@ -354,6 +356,11 @@ function menuAct(id, option) {
   }
   if (id === 'autostart') return autostart ? autostart.set(option === 'on') : false;
   if (id === 'lock-toggle') { lock?.toggle(); return true; }
+  if (id === 'opacity') {
+    const o = Number(option);
+    if ([1, 0.9, 0.8, 0.7, 0.6].includes(o)) { saveCfg({ opacity: o }); win?.setOpacity(o); }
+    return true;
+  }
   if (id === 'lock-small') { saveCfg({ lockSmall: cfg.lockSmall !== true }); place(); return true; }
   if (id === 'lock-release') return lock?.menuAct(id);
   if (id === 'notice') setImmediate(() => void askNotice('view'));
@@ -378,6 +385,7 @@ function createWindow() {
     title: NAME, icon: path.join(ASSETS, 'icon.png'), webPreferences: prefs() });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setIgnoreMouseEvents(true, { forward: true });
+  win.setOpacity(cfg.opacity || 1);
   safePage(win);
   if (smoke) win.webContents.on('console-message', (event) => {
     if (event.level === 'error') console.error(event.message);
@@ -386,7 +394,7 @@ function createWindow() {
     win, zoom: () => overlayZoom, ipc: ipcMain, toPage: (data) => message(win, data),
     enabled: () => cfg.lock === true, save: (on) => saveCfg({ lock: on }), appMode: () => !gameRect(),
     blocked: () => !!(menu?.isOpen() || dock?.active() || modal() || logUi?.window()?.isVisible()),
-    onState: () => { tip?.show(null); place(); }, opacity: () => 1, side: () => cfg.dock === 'left' ? 'left' : 'right',
+    onState: () => { tip?.show(null); place(); }, opacity: () => cfg.opacity || 1, side: () => cfg.dock === 'left' ? 'left' : 'right',
   });
   hit = hitpoll.create({ win, zoom: () => overlayZoom, hold: () => dock?.active(), get: () => interactive,
     sample: (point) => lock.sample(point), locked: () => lock.locked(),
@@ -452,7 +460,7 @@ else {
   app.on('window-all-closed', () => {});
   app.whenReady().then(async () => {
     cfg = load('overlay.json', {});
-    cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT),
+    cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT), opacity: [0.9, 0.8, 0.7, 0.6].includes(cfg.opacity) ? cfg.opacity : 1,
       noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true, lockSmall: cfg.lockSmall === true };
     uui = makeUpdateUi();
     if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }

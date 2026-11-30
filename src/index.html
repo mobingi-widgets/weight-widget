@@ -32,7 +32,8 @@
   </defs>
 </svg>
 <!-- 잠금 때 작게 (☰, user 2026-11-30): locked, the overlay is one line on a soft shadow - the app's mark, then each storage -->
-<div id="mini" class="tipm" hidden>
+<div id="mini" class="tipm" data-lock-compact="흔들어 해제" hidden>
+  <span class="row" data-lock-fade>
   <svg class="ic mark" aria-hidden="true"><use href="#i-weight"/></svg>
   <span class="cell" data-mini="inventory"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><b></b></span>
   <span class="cell" data-mini="character_storage"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><b></b></span>
@@ -42,6 +43,7 @@
     <g transform="translate(69 30) rotate(20) scale(3.8) translate(-12 -9)"><use href="#plug" clip-path="url(#plug-left)"/></g>
     <g transform="translate(85 34) rotate(-24) scale(3.8) translate(-12 -9)"><use href="#plug" clip-path="url(#plug-right)"/></g>
   </svg>커넥터 연결 끊김</span>
+  </span>
 </div>
 <main id="root">
   <header class="head">

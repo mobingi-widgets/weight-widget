@@ -91,7 +91,7 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   const menuWindow = await waitFor(menu, 'open menu');
   const runMenu = (source) => menuWindow.webContents.executeJavaScript(source);
   await waitFor(() => runMenu("document.querySelectorAll('.row.stepper').length === 2"), 'menu scale and text options');
-  for (const label of ['개발 버전입니다', '아이템 무게 설정', '알림', '자동 잠금']) {
+  for (const label of ['개발 버전입니다', '아이템 무게 설정', '알림', '자동 잠금', '투명도', '잠금 때 작게']) {
     assert.equal(await runMenu(`document.body.textContent.includes(${JSON.stringify(label)})`), true);
   }
   await capture(menuWindow, 'menu');
@@ -109,21 +109,35 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'account storage');
   assert.equal(await runPage("document.querySelectorAll('.tile[data-group=unaccounted]').length"), 0);   // (a storage: no whole weight)
   // 잠금 때 작게: the one line - the bag N %, the storages their known weight
+  const fullBounds = win.getBounds();
+  // (the size main.js gives it - MINI 290 x 30 at this zoom)
+  win.setBounds({ ...fullBounds, width: Math.round(290 * win.webContents.getZoomFactor()), height: Math.round(30 * win.webContents.getZoomFactor()) });
   win.webContents.send('weight-state', { type: 'mini', on: true });
   await waitFor(() => runPage("document.body.classList.contains('mini') && !document.querySelector('#mini').hidden"), 'small line');
   assert.deepEqual(await runPage("[...document.querySelectorAll('#mini .cell b')].map((b) => b.textContent)"), ['20%', '2', '1']);
   assert.equal(await runPage("getComputedStyle(document.querySelector('#root')).display"), 'none');
   await capture(win, 'mini');
+  // locked on the one line and shaken: the lock's hint fits the line (compact bound) - 🔒 and words side by side, small
+  win.webContents.send('weight-state', { type: 'lock', on: true, state: 'locked', hint: 'big', wiggle: 1, axis: 'x', faded: false, dim: 0.5, side: 'right' });
+  await waitFor(() => runPage("document.querySelector('#lockhint')?.classList.contains('compact')"), 'lock hint on the line');
+  assert.deepEqual(await runPage("(() => { const h = document.querySelector('#lockhint'); return [getComputedStyle(h).flexDirection, getComputedStyle(h.querySelector('.lk')).fontSize, h.textContent.includes('흔들어 해제')]; })()"),
+    ['row', '16px', true]);
+  win.setBounds({ ...fullBounds, width: Math.round(290 * win.webContents.getZoomFactor()), height: Math.round(30 * win.webContents.getZoomFactor()) });
+  await new Promise((r) => setTimeout(r, 300));
+  await capture(win, 'mini-shake');
+  win.webContents.send('weight-state', { type: 'lock', on: true, state: 'open', hint: 'none', wiggle: 1, axis: 'x', faded: false, dim: 1, side: 'right' });
   // the connector lost: the small broken plug and one line instead of the numbers, why in the tooltip
   chooseFixture({ phase: 'off', error: '게임이 꺼져 있습니다.', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
   await waitFor(() => runPage("document.querySelector('#mini').classList.contains('lost')"), 'small line lost');
   assert.equal(await runPage("document.querySelector('#mini .lost').innerText.trim()"), '커넥터 연결 끊김');
   assert.equal(await runPage("getComputedStyle(document.querySelector('#mini .cell')).display"), 'none');
   assert.equal(await runPage("document.querySelector('#mini').tipModel.lines[0]"), '게임이 꺼져 있습니다.');
+  win.setBounds({ ...fullBounds, width: Math.round(290 * win.webContents.getZoomFactor()), height: Math.round(30 * win.webContents.getZoomFactor()) });
   await capture(win, 'mini-lost');
   chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
   await waitFor(() => runPage("!document.querySelector('#mini').classList.contains('lost')"), 'small line back');
   win.webContents.send('weight-state', { type: 'mini', on: false });
+  win.setBounds(fullBounds);
   await waitFor(() => runPage("!document.body.classList.contains('mini')"), 'small line off');
   await openMenu();
   await runMenu("Array.from(document.querySelectorAll('.row.item')).find(row => row.textContent.includes('아이템 무게 설정')).click()");

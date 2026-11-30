@@ -83,7 +83,7 @@ body.offline #total, body.offline #bag { visibility: hidden; }
 body.mini #root { display: none; }
 #mini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px;
   font-size: calc(12px * var(--font-scale)); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--white);
-  background: radial-gradient(ellipse at center, rgba(10,12,16,.78) 0%, rgba(10,12,16,.55) 55%, rgba(10,12,16,0) 100%);
+  background: radial-gradient(ellipse closest-side at center, rgba(10,12,16,.7) 0%, rgba(10,12,16,.5) 60%, rgba(10,12,16,0) 100%);
   text-shadow: -1px -1px 0 rgba(0,0,0,.75), 1px -1px 0 rgba(0,0,0,.75), -1px 1px 0 rgba(0,0,0,.75), 1px 1px 0 rgba(0,0,0,.75), 0 0 4px rgba(0,0,0,.6); }
 #mini .ic { width: 15px; height: 15px; flex: none; color: var(--soft); filter: drop-shadow(0 0 1.5px rgba(0,0,0,.9)); }
 #mini .mark { color: var(--accent); width: 16px; height: 16px; }
@@ -95,3 +95,10 @@ body.mini #root { display: none; }
 #mini .lost .plug { width: 52px; height: 20px; color: #8d9199; flex: none; }
 #mini.lost .cell { display: none; }
 #mini.lost .lost { display: inline-flex; }
+#mini .row { display: inline-flex; align-items: center; gap: 10px; }
+/* the lock's hint on the one line (lock-ui.js compact bound): 🔒 and its words side by side, small enough that the
+   wiggle and the up-and-down bob stay inside 30 px (user 2026-11-30: the 🔓 was cut off) */
+body.mini #lockhint.big.compact { flex-direction: row; gap: 6px; font-size: 11px; background: none; }
+body.mini #lockhint.big.compact .lk { font-size: 16px; }
+/* while the 🔒 hint is on the one line, the line's own content steps aside (there is no room for both) */
+body.mini.lock-big #mini .row { opacity: 0; }
