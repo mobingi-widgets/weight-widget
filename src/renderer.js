@@ -13,6 +13,9 @@ let selected = null;
 let tipTarget = null;
 
 function tipModel(item) {
+  if (item.key === 'unaccounted') {
+    return { title: '미집계', rows: [['무게', format.format(item.size)]], lines: ['- AI 커넥터 조회 불가 아이템', '- 장비/룬/보석 등'] };
+  }
   return {
     title: item.name, nameRuns: item.nameRuns,
     rows: item.extra ? [] : [
@@ -28,17 +31,13 @@ function select(item) {
   selected = item.key;
   api.send('select', item.extra ? null : item.key);
   for (const tile of map.children) tile.setAttribute('aria-pressed', String(tile.dataset.key === selected));
-  const detail = $('detail');
-  paintItemName(detail, item);
-  if (!item.extra) detail.append(' · ' + format.format(item.count) + '개');
-  detail.tipModel = tipModel(item);
 }
 
 function tile(item, x, y, w, h) {
   const button = document.createElement('button');
   button.className = 'tile tipm';
   button.dataset.key = item.key;
-  button.dataset.group = item.extra ? 'other' : item.category.split('_')[0];
+  button.dataset.group = item.key === 'unaccounted' ? 'unaccounted' : item.extra ? 'other' : item.category.split('_')[0];
   Object.assign(button.style, { left: x+'%', top: y+'%', width: w+'%', height: h+'%' });
   const name = document.createElement('span');
   const value = document.createElement('span');
@@ -66,6 +65,28 @@ function split(items, x, y, w, h) {
   }
 }
 
+// 잠금 때 작게: the bag as current / max %, each storage as the weight of its known items (the connector gives no
+// storage capacity); not read yet: dim "—"
+function renderMini(weights) {
+  const known = (loc) => state.items.filter((i) => i.location === loc)
+    .reduce((n, i) => n + (weights.get(i.key) ?? 0) * i.count, 0);
+  const rows = [];
+  for (const cell of document.querySelectorAll('#mini .cell')) {
+    const loc = cell.dataset.mini;
+    let text = '—';
+    if (state.updatedAt && loc === 'inventory' && state.inventory) text = percent.format(state.inventory.current / state.inventory.max);
+    else if (state.updatedAt && loc !== 'inventory') text = format.format(known(loc));
+    cell.querySelector('b').textContent = text;
+    cell.classList.toggle('none', text === '—');
+    rows.push([{ inventory: '인벤토리', character_storage: '내 창고', account_storage: '계정창고' }[loc], text]);
+  }
+  // the connector not answering: the small broken plug and "커넥터 연결 끊김" instead of the numbers, why in the tooltip
+  const lost = state.phase === 'off' || state.phase === 'error';
+  $('mini').classList.toggle('lost', lost);
+  $('mini').tipModel = lost ? { title: 'AI 커넥터 연결 끊김', lines: [state.error || ''] }
+    : { title: '무게추', rows, lines: ['인벤토리: 현재 / 최대 무게', '창고: 확인된 무게 합계'] };
+}
+
 // nothing read and the connector not answering: the broken plug in the middle, why in its tooltip; the total and the
 // bottom badge go (no "—" over and over - user 2026-11-30)
 function offline() {
@@ -85,62 +106,6 @@ function empty(mark, title, lines = []) {
   $('blank').setAttribute('aria-label', title);
 }
 
-function renderCoverage(items, known) {
-  const coverage = $('coverage');
-  const bar = $('coverage-bar');
-  const counts = [['확인', known + '종'], ['전체', items.length + '종']];
-  let label = known + '/' + items.length;
-  let model = { title: '무게 확인', rows: counts };
-  let share = null;
-  if (state.phase === 'off') {
-    // the connector off: quiet - a dim mark, why in the tooltip
-    label = '—';
-    model = { title: 'AI 커넥터 꺼짐', lines: [state.error,
-      ...(state.updatedAt ? ['마지막으로 조회한 결과를 표시합니다.'] : []),
-      '켠 뒤 ☰ → 다시 조회를 누릅니다.'] };
-  } else if (state.phase === 'error') {
-    label = '!';
-    model = { title: 'AI 커넥터', lines: [state.error,
-      ...(state.updatedAt ? ['마지막으로 조회한 결과를 표시합니다.'] : []),
-      '☰ → 앱 로그 보기에서 확인합니다.'] };
-  } else if (state.phase === 'loading') {
-    label = '…';
-    model = { title: 'AI 커넥터', lines: ['보관처를 조회합니다.'] };
-  } else if (mode === 'weight' && selectedLocation === 'inventory' && state.inventory) {
-    const actual = state.inventory.current;
-    const accounted = items.reduce((sum, item) => sum + (item.weight ?? 0) * item.count, 0);
-    const remainder = actual - accounted;
-    label = '미집계 —';
-    model = { title: '인벤토리 미집계 무게',
-      rows: [['게임 전체 무게', format.format(actual)], ['확인 품목 합계', format.format(accounted)]],
-      lines: ['개당 무게 미확인 품목과 커넥터 조회 범위 밖의 무게가 포함될 수 있습니다.'] };
-    if (remainder < -0.001) {
-      model.lines = ['확인 품목 합계가 게임 전체 무게를 넘습니다.', '개당 무게 설정을 확인합니다.'];
-    } else if (actual > 0) {
-      const unaccounted = Math.max(0, remainder);
-      share = unaccounted / actual;
-      label = '미집계 ' + percent.format(share);
-      model.rows.push(['미집계 무게', format.format(unaccounted)]);
-    } else {
-      model.lines = ['게임 전체 무게가 0이면 비중을 계산할 수 없습니다.'];
-    }
-  } else if (mode === 'weight' && items.length) {
-    const total = items.reduce((sum, item) => sum + item.count, 0);
-    const unknown = items.reduce((sum, item) => sum + (item.weight === null ? item.count : 0), 0);
-    share = unknown / total;
-    label = '미확인 수량 ' + percent.format(share);
-    model = { title: '무게 미확인 품목의 수량 비중',
-      rows: [['미확인 수량', format.format(unknown) + '개'], ['전체 수량', format.format(total) + '개']],
-      lines: ['보관처의 전체 무게를 조회할 수 없어 수량으로 비교합니다.'] };
-  }
-  coverage.classList.toggle('bad', state.phase === 'error');
-  coverage.classList.toggle('dim', state.phase === 'off');
-  coverage.tipModel = model;
-  coverage.setAttribute('aria-label', model.title + ' · ' + label);
-  $('coverage-label').textContent = label;
-  bar.hidden = share === null;
-  if (share !== null) bar.firstElementChild.style.width = share * 100 + '%';
-}
 
 function render() {
   const weights = new Map(state.weights.map((row) => [row.key, row.weight]));
@@ -155,16 +120,14 @@ function render() {
   $('bag').textContent = selectedLocation === 'inventory' && state.inventory
     ? format.format(state.inventory.current) + ' / ' + format.format(state.inventory.max) : '';
   $('bag').tipModel = { title: '인벤토리 무게', lines: ['게임의 현재 무게와 최대 무게를 표시합니다.'] };
-  renderCoverage(items, known);
+  renderMini(weights);
   $('offline').hidden = true;
   document.body.classList.remove('offline');
   showTip(null);
   map.replaceChildren();
-  $('detail').textContent = '';
-  $('detail').tipModel = null;
   if (!state.updatedAt) {
     $('total').textContent = '—';
-    $('total').tipModel = $('coverage').tipModel;
+    $('total').tipModel = { title: 'AI 커넥터', lines: [state.phase === 'loading' ? '보관처를 조회합니다.' : state.error || ''] };
     if (state.phase === 'off' || state.phase === 'error') offline();
     else empty('…', '조회 중', ['AI 커넥터에서 보관처를 읽습니다.']);
     return;
@@ -184,10 +147,15 @@ function render() {
     return;
   }
 
-  const tiles = ranked.slice(0, 35);
+  let tiles = ranked.slice(0, 35);
   if (ranked.length > tiles.length) {
     const rest = ranked.slice(tiles.length);
     tiles.push({ key: 'rest', extra: true, name: '그 외 ' + rest.length + '종', size: rest.reduce((n, item) => n + item.size, 0) });
+  }
+  // the bag's weight no item explains (user 2026-11-30): a tile of its own, among the others by its size
+  const unaccounted = mode === 'weight' && selectedLocation === 'inventory' && state.inventory ? state.inventory.current - total : 0;
+  if (unaccounted > 0.001) {
+    tiles = [...tiles, { key: 'unaccounted', extra: true, name: '미집계', size: unaccounted }].sort((a, b) => b.size - a.size);
   }
   $('blank').hidden = true;
   map.hidden = false;
@@ -222,11 +190,13 @@ menu.onpointermove = (event) => {
 menu.onpointerup = menu.onpointercancel = () => { if (moved) api.send('drop'); pointer = null; };
 menu.onclick = () => { if (!moved) api.send('menu'); moved = false; };
 
-window.watchHitRects('.head button,#lockbtn,.panel', (rects) => api.send('hits', rects));
+window.watchHitRects('.head button,#lockbtn,.panel,#mini:not([hidden])', (rects) => api.send('hits', rects));
 api.subscribe((next) => {
   if (next.type === 'lock') { if (next.state !== 'open') showTip(null); return; }
   // a newer release is out: a dot on the ☰ (installing is in its menu)
   if (next.type === 'update') { $('menu').classList.toggle('upd', !!next.version); return; }
+  // 잠금 때 작게 on/off (main.js: locked with the option on) - the window is resized there
+  if (next.type === 'mini') { document.body.classList.toggle('mini', !!next.on); $('mini').hidden = !next.on; showTip(null); return; }
   if (next.type) return;
   document.documentElement.style.setProperty('--font-scale', String(next.text / 100));
   state = next;

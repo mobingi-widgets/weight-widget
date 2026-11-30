@@ -39,7 +39,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* the panel - the game's chat box family (dark, rounded, translucent), the app's colour on its top edge */
 .panel {
-  flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 6px; padding: 6px 6px 5px;
+  flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 6px; padding: 6px 6px 5px;
   background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 0 0 10px 10px;
 }
 .toolbar { display: flex; align-items: center; gap: 6px; justify-content: space-between; min-width: 0; }
@@ -64,7 +64,7 @@ button:disabled { opacity: .45; cursor: default; }
 #offline { grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   color: #b9c0cb; font-size: calc(12px * var(--font-scale)); font-weight: 600; line-height: calc(16px * var(--font-scale)); }
 #offline svg { display: block; width: 164px; max-width: 100%; height: auto; color: #8d9199; }
-body.offline #total, body.offline #bag, body.offline #coverage { visibility: hidden; }
+body.offline #total, body.offline #bag { visibility: hidden; }
 .tile { --tile: #354d65; position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid rgba(16,19,25,.9); border-radius: 5px; background: var(--tile); text-align: left; color: var(--white); }
 .tile:hover { filter: brightness(1.18); }
 .tile > span { max-width: 100%; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -75,13 +75,23 @@ body.offline #total, body.offline #bag, body.offline #coverage { visibility: hid
 .tile[data-group="Quest"] { --tile: #674838; }
 .tile[data-group="other"] { --tile: #384454; }
 .tile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px rgba(255,255,255,.85); }
-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-#detail, #coverage { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-#detail { color: var(--soft); min-height: 16px; font-size: calc(11px * var(--font-scale)); }
-#coverage { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--muted); font-size: calc(11px * var(--font-scale)); }
-#coverage.bad { color: #ffc68e; }
-#coverage.dim { opacity: .55; }
-#coverage-bar { display: inline-flex; width: 36px; height: 5px; overflow: hidden; border-radius: 4px; background: rgba(255,255,255,.14); }
-#coverage-bar > span { display: block; background: #ffd08c; }
 #lockhint .lk { display: block; width: 1em; height: 1em; color: transparent; background: #f2eee6; mask: url('lock.svg') center / contain no-repeat; }
 #lockhint.unlock .lk { mask-image: url('lock-open.svg'); }
+
+/* 잠금 때 작게: one line on a soft shadow (no box) - [무게추] [가방] N% [상자] n [상자+사람] n */
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+body.mini #root { display: none; }
+#mini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px;
+  font-size: calc(12px * var(--font-scale)); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--white);
+  background: radial-gradient(ellipse at center, rgba(10,12,16,.78) 0%, rgba(10,12,16,.55) 55%, rgba(10,12,16,0) 100%);
+  text-shadow: -1px -1px 0 rgba(0,0,0,.75), 1px -1px 0 rgba(0,0,0,.75), -1px 1px 0 rgba(0,0,0,.75), 1px 1px 0 rgba(0,0,0,.75), 0 0 4px rgba(0,0,0,.6); }
+#mini .ic { width: 15px; height: 15px; flex: none; color: var(--soft); filter: drop-shadow(0 0 1.5px rgba(0,0,0,.9)); }
+#mini .mark { color: var(--accent); width: 16px; height: 16px; }
+#mini .cell { display: inline-flex; align-items: center; gap: 3px; }
+#mini .cell.none { opacity: .5; }
+/* the part no item explains (the game's whole bag weight minus what the items add up to) */
+.tile[data-group="unaccounted"] { --tile: rgba(255,255,255,.07); border-style: dashed; border-color: rgba(255,255,255,.28); color: var(--muted); }
+#mini .lost { display: none; align-items: center; gap: 5px; color: #b9c0cb; }
+#mini .lost .plug { width: 52px; height: 20px; color: #8d9199; flex: none; }
+#mini.lost .cell { display: none; }
+#mini.lost .lost { display: inline-flex; }

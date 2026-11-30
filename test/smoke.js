@@ -47,7 +47,7 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await waitFor(() => runPage("!document.querySelector('#offline').hidden"), 'connector off');
   assert.equal(await runPage("document.querySelector('#offline span').textContent"), 'AI 커넥터 연결 실패');
   assert.equal(await runPage("document.querySelector('#blank').hidden && document.querySelector('#map').hidden"), true);
-  assert.equal(await runPage("['#total', '#coverage'].every((s) => getComputedStyle(document.querySelector(s)).visibility === 'hidden')"), true);
+  assert.equal(await runPage("getComputedStyle(document.querySelector('#total')).visibility"), 'hidden');
   assert.equal(await runPage("document.querySelector('#offline').tipModel.lines[0]"), '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.');
   assert.equal(await runPage("document.querySelectorAll('#offline svg use').length"), 2);
   await capture(win, 'off');
@@ -66,19 +66,19 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
     { ...raw, DisplayName: '예시 광석', Location: 'account_storage', Count: 50 },
     { ...raw, DisplayName: '<color=#FFC448>특제 얼음 딸기주스</color>', Category: 'Quest', Location: 'character_storage', Count: 4 },
   ]));
-  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 270, max: 450 } });
-  await waitFor(() => runPage("document.querySelectorAll('.tile').length === 4"), 'initial treemap');
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
+  // four items and the bag's weight no item explains (9 - 7.75): a tile of its own (user 2026-11-30)
+  await waitFor(() => runPage("document.querySelectorAll('.tile').length === 5"), 'initial treemap');
+  assert.equal(await runPage("document.querySelectorAll('footer, #detail, #coverage').length"), 0);
   assert.equal(await runPage("document.querySelectorAll('[title], #edit, #blank-action').length"), 0);
-  assert.equal(await runPage("document.querySelector('#coverage-label').textContent"), '미집계 97.1%');
-  assert.equal(await runPage("document.querySelector('#coverage').tipModel.rows[2][1]"), '262.25');
-  assert.ok(await runPage("parseFloat(document.querySelector('#coverage-bar > span').style.width) > 97"));
+  assert.equal(await runPage("document.querySelector('.tile[data-group=unaccounted]').tipModel.rows[0][1]"), '1.25');
+  assert.deepEqual(await runPage("document.querySelector('.tile[data-group=unaccounted]').tipModel.lines"), ['- AI 커넥터 조회 불가 아이템', '- 장비/룬/보석 등']);
   await capture(win, 'overlay');
   await runPage("document.querySelector('[data-mode=count]').click()");
-  assert.equal(await runPage("document.querySelector('#coverage-label').textContent"), '4/5');
-  assert.equal(await runPage("document.querySelector('#coverage-bar').hidden"), true);
+  assert.equal(await runPage("document.querySelectorAll('.tile[data-group=unaccounted]').length"), 0);   // (counts: no weight part)
   await runPage("document.querySelector('[data-mode=weight]').click()");
   opacityCalls.length = 0;
-  await runPage("document.querySelector('.tile').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
+  await runPage("document.querySelector('.tile:not([data-group=unaccounted])').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
   await waitFor(() => runTip("document.querySelector('#tip').textContent.includes('개당 무게')"), 'item tooltip');
   await waitFor(() => opacityCalls.includes(1), 'tooltip revealed after measurement');
   assert.ok(tooltip.getBounds().height >= 75);
@@ -107,8 +107,24 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
 
   await runPage("document.querySelector('[data-location=account_storage]').click()");
   await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'account storage');
-  assert.equal(await runPage("document.querySelector('#coverage-label').textContent"), '미확인 수량 33.3%');
-  assert.equal(await runPage("document.querySelector('#coverage').tipModel.rows[0][1]"), '50개');
+  assert.equal(await runPage("document.querySelectorAll('.tile[data-group=unaccounted]').length"), 0);   // (a storage: no whole weight)
+  // 잠금 때 작게: the one line - the bag N %, the storages their known weight
+  win.webContents.send('weight-state', { type: 'mini', on: true });
+  await waitFor(() => runPage("document.body.classList.contains('mini') && !document.querySelector('#mini').hidden"), 'small line');
+  assert.deepEqual(await runPage("[...document.querySelectorAll('#mini .cell b')].map((b) => b.textContent)"), ['20%', '2', '1']);
+  assert.equal(await runPage("getComputedStyle(document.querySelector('#root')).display"), 'none');
+  await capture(win, 'mini');
+  // the connector lost: the small broken plug and one line instead of the numbers, why in the tooltip
+  chooseFixture({ phase: 'off', error: '게임이 꺼져 있습니다.', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
+  await waitFor(() => runPage("document.querySelector('#mini').classList.contains('lost')"), 'small line lost');
+  assert.equal(await runPage("document.querySelector('#mini .lost').innerText.trim()"), '커넥터 연결 끊김');
+  assert.equal(await runPage("getComputedStyle(document.querySelector('#mini .cell')).display"), 'none');
+  assert.equal(await runPage("document.querySelector('#mini').tipModel.lines[0]"), '게임이 꺼져 있습니다.');
+  await capture(win, 'mini-lost');
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
+  await waitFor(() => runPage("!document.querySelector('#mini').classList.contains('lost')"), 'small line back');
+  win.webContents.send('weight-state', { type: 'mini', on: false });
+  await waitFor(() => runPage("!document.body.classList.contains('mini')"), 'small line off');
   await openMenu();
   await runMenu("Array.from(document.querySelectorAll('.row.item')).find(row => row.textContent.includes('아이템 무게 설정')).click()");
   const card = await waitFor(() => settings() && !settings().webContents.isLoading() && settings().isVisible() && settings(), 'open modal');

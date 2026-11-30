@@ -39,6 +39,10 @@ if (smoke) app.setPath('userData', path.dirname(smoke));
 
 const WIDTH = 388;
 const HEIGHT = 346;
+// 잠금 때 작게 (☰, user 2026-11-30): locked, one line this size, on the same edge it is docked to
+const MINI = { width: 290, height: 30 };
+const miniNow = () => cfg.lockSmall === true && !!lock?.shrunk() && !!gameRect();
+let miniSent = null;
 const SCALE = { min: 70, max: 150, step: 10 };
 const TEXT = { min: 80, max: 150, step: 10 };
 const stepped = (value, range, fallback = 100) => {
@@ -171,8 +175,10 @@ function place() {
     overlayZoom = zoom;
     win.webContents.setZoomFactor(zoom);
   }
-  const width = Math.round(WIDTH * zoom);
-  const height = Math.round(HEIGHT * zoom);
+  const mini = miniNow();
+  if (mini !== miniSent) { miniSent = mini; message(win, { type: 'mini', on: mini }); }
+  const width = Math.round((mini ? MINI.width : WIDTH) * zoom);
+  const height = Math.round((mini ? MINI.height : HEIGHT) * zoom);
   let x = cfg.appPos?.x ?? area.x + area.width - width - 28;
   let y = cfg.appPos?.y ?? area.y + 52;
   if (g) {
@@ -316,6 +322,8 @@ function menuItems() {
     { id: 'text', type: 'stepper', label: '글자', value: cfg.text, unit: '%', ...TEXT, tip: '트리맵과 보관처의 글자 크기' },
     { id: 'lock-toggle', type: 'toggle', label: '자동 잠금', on: cfg.lock === true,
       tip: '오버레이 밖에서 3초 뒤 잠깁니다. 오버레이 위에서 마우스를 흔들면 풉니다.' },
+    { id: 'lock-small', type: 'toggle', label: '잠금 때 작게', on: cfg.lockSmall === true,
+      tip: '잠긴 동안 한 줄로 — 가방 % · 내 창고 · 계정창고 무게' },
     ...(toast?.menuItems() ?? []),
     { id: 'nogame', type: 'segment', label: '게임 없을 때', tip: '게임 창을 찾지 못할 때 — 숨김: 트레이 아이콘만 · 창: 그대로 표시',
       options: [['hide', '숨김'], ['window', '창']].map(([id, label]) => ({ id, label, on: cfg.noGame === id })) },
@@ -346,6 +354,7 @@ function menuAct(id, option) {
   }
   if (id === 'autostart') return autostart ? autostart.set(option === 'on') : false;
   if (id === 'lock-toggle') { lock?.toggle(); return true; }
+  if (id === 'lock-small') { saveCfg({ lockSmall: cfg.lockSmall !== true }); place(); return true; }
   if (id === 'lock-release') return lock?.menuAct(id);
   if (id === 'notice') setImmediate(() => void askNotice('view'));
   if (id === 'applog') setImmediate(() => openLog());
@@ -377,7 +386,7 @@ function createWindow() {
     win, zoom: () => overlayZoom, ipc: ipcMain, toPage: (data) => message(win, data),
     enabled: () => cfg.lock === true, save: (on) => saveCfg({ lock: on }), appMode: () => !gameRect(),
     blocked: () => !!(menu?.isOpen() || dock?.active() || modal() || logUi?.window()?.isVisible()),
-    onState: () => tip?.show(null), opacity: () => 1, side: () => cfg.dock === 'left' ? 'left' : 'right',
+    onState: () => { tip?.show(null); place(); }, opacity: () => 1, side: () => cfg.dock === 'left' ? 'left' : 'right',
   });
   hit = hitpoll.create({ win, zoom: () => overlayZoom, hold: () => dock?.active(), get: () => interactive,
     sample: (point) => lock.sample(point), locked: () => lock.locked(),
@@ -444,7 +453,7 @@ else {
   app.whenReady().then(async () => {
     cfg = load('overlay.json', {});
     cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT),
-      noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true };
+      noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true, lockSmall: cfg.lockSmall === true };
     uui = makeUpdateUi();
     if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }
     if (process.env.MOBINGI_UPDATE_SELFTEST) { await uui.selfTest(process.env.MOBINGI_UPDATE_SELFTEST); return; }
