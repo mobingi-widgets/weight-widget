@@ -23,6 +23,7 @@ const updater = require('./shared/updater');
 const trayState = require('./shared/tray-state');
 const nogameLib = require('./shared/nogame');
 const autoreadLib = require('./autoread');
+const { center, areaFor } = require('./dialog-place');
 const autostartLib = require('./shared/autostart');
 const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
 const { snapshot } = require('./connector');
@@ -275,17 +276,14 @@ function startTracker() {
   tracker.on('exit', () => { game = { found: false }; place(); });
 }
 
+// 아이템 무게 설정: the middle of the game window, or of the primary monitor without one / with it minimized
+// (dialog-place.js - user 2026-12-01, every overlay alike)
 function settingsPlacement() {
-  const area = screen.getDisplayMatching(win.getBounds()).workArea;
+  const anchor = gameRect();
+  const area = areaFor(anchor, screen);
   const { l, r, t, b } = cardwin.MARGIN;
   const zoom = Math.min(scale(), area.width / (590 + l + r), area.height / (430 + t + b));
-  const width = Math.round(590 * zoom);
-  const height = Math.round(430 * zoom);
-  return { zoom, bounds: cardwin.toWindow({
-    x: area.x + Math.round((area.width - width) / 2),
-    y: area.y + Math.round(Math.max(t * zoom, (area.height - height) / 3)),
-    width, height,
-  }, zoom) };
+  return { zoom, bounds: cardwin.toWindow(center({ width: 590 * zoom, height: 430 * zoom }, anchor, area), zoom) };
 }
 
 function placeSettings() {
