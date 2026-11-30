@@ -27,32 +27,41 @@ function readItems(rows) {
   return [...items.values()];
 }
 
-function catalog(defaults, items, overrides) {
-  const all = new Map();
+function indexDefaults(defaults) {
+  const byCategory = new Map();
   const byName = new Map();
   for (const row of defaults) {
-    if (!validWeight(row.weight)) continue;
+    if (row.weight !== null && !validWeight(row.weight)) continue;
+    const name = comparableName(row.name);
     if (!row.category) {
-      byName.set(comparableName(row.name), row.weight);
+      byName.set(name, row);
       continue;
     }
-    all.set(itemKey(row.category, row.name), {
-      name: row.name, category: row.category, label: row.label || row.category, base: row.weight,
-    });
+    byCategory.set(itemKey(row.category, name), row);
   }
+  return (category, name) => {
+    const normalized = comparableName(name);
+    // A categorized row with a null weight is an explicit conflict.
+    // Look up the row before reading the weight so the fallback cannot fill it.
+    return byCategory.get(itemKey(category, normalized)) ?? byName.get(normalized);
+  };
+}
+
+function catalog(defaultFor, items, overrides) {
+  const all = new Map();
   for (const key of Object.keys(overrides)) {
-    if (!all.has(key)) {
-      const [category, rawName] = JSON.parse(key);
-      const display = parseItemName(rawName);
-      all.set(key, { ...display, category, label: category, base: byName.get(comparableName(display.name)) ?? null });
-    }
+    const [category, rawName] = JSON.parse(key);
+    const display = parseItemName(rawName);
+    all.set(key, { ...display, category });
   }
   for (const { key, name, nameRuns, category, label } of items) {
-    all.set(key, { name, nameRuns, category, label, base: all.get(key)?.base ?? byName.get(comparableName(name)) ?? null });
+    all.set(key, { name, nameRuns, category, label });
   }
   return [...all].map(([key, row]) => {
+    const defaults = defaultFor(row.category, row.name);
+    const base = defaults?.weight ?? null;
     const custom = overrides[key] ?? null;
-    return { ...row, key, custom, weight: custom ?? row.base };
+    return { ...row, key, label: row.label || defaults?.label || row.category, base, custom, weight: custom ?? base };
   }).sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.category.localeCompare(b.category));
 }
 
@@ -69,4 +78,4 @@ function cleanOverrides(object) {
   return result;
 }
 
-module.exports = { readItems, catalog, cleanOverrides, validWeight };
+module.exports = { readItems, indexDefaults, catalog, cleanOverrides, validWeight };

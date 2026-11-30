@@ -33,9 +33,10 @@ async function snapshot() {
   const response = await query('get_items');
   const items = readItems(response.items ?? response);
   const bag = await query('get_inventory');
-  const current = bag.CurrentInventoryWeightAsDecimal ?? bag.CurrentInventoryWeight;
-  const max = bag.MaxInventoryWeightAsDecimal ?? bag.MaxInventoryWeight;
-  const inventory = [current, max].every((value) => Number.isFinite(value) && value >= 0 && value < 1e9) && max > 0
+  const weightValue = (values) => values.find((value) => Number.isFinite(value) && value >= 0 && value < 1e9);
+  const current = weightValue([bag.CurrentInventoryWeight, bag.CurrentInventoryWeightAsDecimal]);
+  const max = weightValue([bag.MaxInventoryWeight, bag.MaxInventoryWeightAsDecimal]);
+  const inventory = current !== undefined && max > 0
     ? { current, max } : null;
   return { items, inventory };
 }

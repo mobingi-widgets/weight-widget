@@ -47,12 +47,20 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
     { ...raw, DisplayName: '얼음의 결정', Location: 'inventory', Count: 140 },
     { ...raw, DisplayName: '상급 항마석 가루', Location: 'inventory', Count: 320 },
     { ...raw, DisplayName: '긴 줄기', Location: 'inventory', Count: 75 },
+    { ...raw, DisplayName: '예시 광석', Location: 'account_storage', Count: 50 },
+    { ...raw, DisplayName: '<color=#FFC448>특제 얼음 딸기주스</color>', Category: 'Quest', Location: 'character_storage', Count: 4 },
   ]));
   chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 270, max: 450 } });
   await waitFor(() => runPage("document.querySelectorAll('.tile').length === 4"), 'initial treemap');
   assert.equal(await runPage("document.querySelectorAll('[title], #edit, #blank-action').length"), 0);
-  assert.equal(await runPage("document.querySelector('#coverage').textContent"), '4/5');
+  assert.equal(await runPage("document.querySelector('#coverage-label').textContent"), '미집계 97.1%');
+  assert.equal(await runPage("document.querySelector('#coverage').tipModel.rows[2][1]"), '262.25');
+  assert.ok(await runPage("parseFloat(document.querySelector('#coverage-bar > span').style.width) > 97"));
   await capture(win, 'overlay');
+  await runPage("document.querySelector('[data-mode=count]').click()");
+  assert.equal(await runPage("document.querySelector('#coverage-label').textContent"), '4/5');
+  assert.equal(await runPage("document.querySelector('#coverage-bar').hidden"), true);
+  await runPage("document.querySelector('[data-mode=weight]').click()");
   opacityCalls.length = 0;
   await runPage("document.querySelector('.tile').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
   await waitFor(() => runTip("document.querySelector('#tip').textContent.includes('개당 무게')"), 'item tooltip');
@@ -83,6 +91,8 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
 
   await runPage("document.querySelector('[data-location=account_storage]').click()");
   await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'account storage');
+  assert.equal(await runPage("document.querySelector('#coverage-label').textContent"), '미확인 수량 33.3%');
+  assert.equal(await runPage("document.querySelector('#coverage').tipModel.rows[0][1]"), '50개');
   await openMenu();
   await runMenu("Array.from(document.querySelectorAll('.row.item')).find(row => row.textContent.includes('아이템 무게 설정')).click()");
   const card = await waitFor(() => settings() && !settings().webContents.isLoading() && settings().isVisible() && settings(), 'open modal');
@@ -106,14 +116,18 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   raise();
   assert.deepEqual(order, ['overlay', 'toast', 'dialog']);
   const data = path.join(path.dirname(smoke), 'weight-overrides.json');
-  assert.equal(Object.values(JSON.parse(fs.readFileSync(data, 'utf8')).items)[0], 0.03);
+  const existingKey = JSON.stringify(['Quest', '<color=#FFC448>특제 얼음 딸기주스</color>']);
+  const savedKey = JSON.stringify(['Ingredient', raw.DisplayName]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(data, 'utf8')).items, { [existingKey]: 0.25, [savedKey]: 0.03 });
   await runCard("document.querySelector('#search').value = ''; document.querySelector('#search').dispatchEvent(new Event('input'))");
   await capture(card, 'settings');
   await runCard("document.querySelector('#reset').click()");
   await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'restored default');
-  assert.deepEqual(JSON.parse(fs.readFileSync(data, 'utf8')).items, {});
+  assert.deepEqual(JSON.parse(fs.readFileSync(data, 'utf8')).items, { [existingKey]: 0.25 });
   await runCard("document.querySelector('#done').click()");
   await waitFor(() => !settings(), 'close modal');
+  await runPage("document.querySelector('[data-location=character_storage]').click()");
+  await waitFor(() => runPage("document.querySelector('#total').textContent === '2'"), 'preexisting user override remains applied');
 
   await openMenu();
   await runMenu("window.ctx.pick('applog')");

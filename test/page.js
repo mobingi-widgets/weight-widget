@@ -18,6 +18,10 @@ const output = path.resolve(root, 'artifacts', 'overlay-style');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'weight-widget-page-'));
 function run(folder, accept) {
   fs.mkdirSync(folder);
+  if (accept === 'yes') {
+    const key = JSON.stringify(['Quest', '<color=#FFC448>특제 얼음 딸기주스</color>']);
+    fs.writeFileSync(path.join(folder, 'weight-overrides.json'), JSON.stringify({ version: 1, items: { [key]: 0.25 } }));
+  }
   const smoke = path.join(folder, 'result.json');
   const env = { ...process.env, WEIGHT_WIDGET_SMOKE: smoke, NOTICE_AUTO: accept };
   delete env.NOTICE_SHOT;

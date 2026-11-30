@@ -19,9 +19,9 @@ const applogUiLib = require('./shared/applog-ui');
 const lockLib = require('./shared/lock');
 const tipLib = require('./tip-ui');
 const { create: createDragKeys } = require('./shared/dragkeys');
-const { catalog, cleanOverrides, validWeight } = require('./model');
+const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
 const { snapshot } = require('./connector');
-const defaults = require('./weights.json').items;
+const defaults = indexDefaults(require('./weights.json').items);
 
 app.setName('weight-widget-dev');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
