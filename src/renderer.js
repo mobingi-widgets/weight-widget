@@ -48,22 +48,50 @@ function tile(item, x, y, w, h) {
   name.className = 'nm';
   paintItemName(name, item);
   button.append(name);
-  // under the name (user 2026-11-30): 수량 then 무게, each shown unless turned off in ☰ 칸 표시; the measure the tiles
-  // are sized by in big, the other smaller; none where there is none (a weight not known, the 미집계 count)
-  const lines = [['count', item.cnt, (v) => format.format(v) + '개'], ['weight', item.wgt, (v) => format.format(v)]];
+  // the measure the tiles are sized by, big, under the name; the other one small in brackets where the tile has room
+  // (user 2026-11-30): a line of its own above the name when the tile is tall enough, else after the name when the
+  // name still fits whole, else after the big value, else left out - never at the cost of the name. ☰ 칸 표시 turns
+  // either off; none where there is none (a weight not known, the 미집계 count)
+  const shown = (kind) => state.tileShow?.[kind] !== false;
+  const main = mode === 'count' ? item.cnt : item.wgt;
+  const aux = mode === 'count' ? item.wgt : item.cnt;
   const value = document.createElement('span');
-  for (const [kind, v, text] of lines) {
-    if (v == null || state.tileShow?.[kind] === false) continue;
-    const line = document.createElement('span');
-    line.className = kind === mode ? 'big' : 'sub';
-    line.textContent = text(v);
-    if (kind === mode) value.textContent = line.textContent;
-    button.append(line);
+  value.className = 'big';
+  if (main != null && shown(mode)) {
+    value.textContent = format.format(main) + (mode === 'count' ? '개' : '');
+    button.append(value);
   }
   button.tipModel = tipModel(item);
   button.setAttribute('aria-label', item.name + ' · ' + value.textContent);
   button.onclick = () => { if (item.key === 'rest') { depth += 1; selected = null; render(); } else select(item); };
   map.append(button);
+  if (aux != null && shown(mode === 'count' ? 'weight' : 'count')) placeAux(button, name, value, '(' + format.format(aux) + ')');
+}
+
+// the small bracketed value: the first place it fits, measured on the drawn tile
+function placeAux(button, name, value, text) {
+  const make = () => { const e = document.createElement('span'); e.className = 'aux'; e.textContent = text; return e; };
+  // 1. its own line above the name, when the tile is tall enough for every line
+  const line = make();
+  button.insertBefore(line, name);
+  // (the lines sit at the bottom, so what does not fit spills over the top - scrollHeight does not count that side)
+  const kids = [...button.children];
+  const needed = kids.reduce((n, e) => n + e.offsetHeight, 0) + 2 * (kids.length - 1);
+  if (needed + 4 <= button.clientHeight) return;
+  line.remove();
+  // 2. after the name, when the name still shows whole (no "…")
+  const after = make();
+  name.append(after);
+  if (name.scrollWidth <= name.clientWidth + 1) return;      // (+1: sub-pixel widths)
+  after.remove();
+  // 3. after the big value, when it fits there
+  if (value.isConnected) {
+    const tail = make();
+    value.append(tail);
+    if (value.scrollWidth <= value.clientWidth + 1) return;
+    tail.remove();
+  }
+  // 4. nowhere: left out
 }
 
 function split(items, x, y, w, h) {

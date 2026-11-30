@@ -73,12 +73,12 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   assert.equal(await runPage("document.querySelectorAll('[title], #edit, #blank-action').length"), 0);
   assert.equal(await runPage("document.querySelector('.tile[data-group=unaccounted]').tipModel.rows[0][1]"), '1.25');
   assert.deepEqual(await runPage("document.querySelector('.tile[data-group=unaccounted]').tipModel.lines"), ['- AI 커넥터 조회 불가 아이템', '- 장비/룬/보석 등']);
-  // a tile: its name, then 수량 (smaller) and 무게 (big - the tiles are sized by weight) - user 2026-11-30
-  assert.deepEqual(await runPage("(() => { const t = [...document.querySelectorAll('.tile')].find((b) => b.textContent.startsWith('상급 항마석 가루')); return [...t.children].map((c) => [c.className, c.textContent]); })()"), [['nm', '상급 항마석 가루'], ['sub', '320개'], ['big', '3.2']]);
+  // a tall tile: (수량) small on its own line above the name, the name, 무게 big (the tiles are sized by weight)
+  assert.deepEqual(await runPage("(() => { const t = [...document.querySelectorAll('.tile')].find((b) => b.querySelector('.nm')?.textContent.startsWith('상급 항마석 가루')); return [...t.children].map((c) => [c.className, c.textContent]); })()"), [['aux', '(320)'], ['nm', '상급 항마석 가루'], ['big', '3.2']]);
   await capture(win, 'overlay');
   await runPage("document.querySelector('[data-mode=count]').click()");
-  // sized by count: the same order, 수량 big and 무게 smaller
-  assert.deepEqual(await runPage("(() => { const t = [...document.querySelectorAll('.tile')].find((b) => b.textContent.startsWith('상급 항마석 가루')); return [...t.children].map((c) => [c.className, c.textContent]); })()"), [['nm', '상급 항마석 가루'], ['big', '320개'], ['sub', '3.2']]);
+  // sized by count: (무게) small, the name, 수량 big
+  assert.deepEqual(await runPage("(() => { const t = [...document.querySelectorAll('.tile')].find((b) => b.querySelector('.nm')?.textContent.startsWith('상급 항마석 가루')); return [...t.children].map((c) => [c.className, c.textContent]); })()"), [['aux', '(3.2)'], ['nm', '상급 항마석 가루'], ['big', '320개']]);
   await capture(win, 'overlay-count');
   assert.equal(await runPage("document.querySelectorAll('.tile[data-group=unaccounted]').length"), 0);   // (counts: no weight part)
   await runPage("document.querySelector('[data-mode=weight]').click()");
@@ -151,7 +151,7 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: [...fixture, ...many], inventory: { current: 9, max: 45 } });
   await runPage("document.querySelector('[data-location=character_storage]').click()");
   await runPage("document.querySelector('[data-mode=count]').click()");
-  const level = () => runPage("({ tiles: document.querySelectorAll('.tile').length, rest: document.querySelector('.tile[data-key=rest]')?.textContent || null, up: !document.querySelector('#up').hidden, total: document.querySelector('#total').textContent })");
+  const level = () => runPage("({ tiles: document.querySelectorAll('.tile').length, rest: document.querySelector('.tile[data-key=rest]')?.getAttribute('aria-label') || null, up: !document.querySelector('#up').hidden, total: document.querySelector('#total').textContent })");
   let lv = await level();
   assert.equal(lv.tiles, 36, JSON.stringify(lv));
   assert.ok(lv.rest.startsWith('그 외 47종') && !lv.up, JSON.stringify(lv));
@@ -166,7 +166,19 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await runPage("document.querySelector('#up').click()");
   lv = await level();
   assert.ok(lv.tiles === 36 && !lv.up, JSON.stringify(lv));
+  // tiles of many sizes (real names from the DB, made-up counts): the small bracketed count goes where it fits -
+  // above the name / after the name / after the weight / nowhere - and never makes the name lose letters
+  const mixed = readItems([['검은 물고기', 2368], ['감자', 1530], ['광석', 900], ['개암 버섯', 600], ['갈색송어', 300],
+    ['고기', 150], ['겨울나방', 60], ['가죽', 40], ['건강 드링크', 20], ['강철사슬', 12], ['가죽 받침', 8]]
+    .map(([DisplayName, Count]) => ({ ...raw, DisplayName, Location: 'character_storage', Count })));
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: [...fixture.filter((i) => i.location !== 'character_storage'), ...mixed], inventory: { current: 9, max: 45 } });
   await runPage("document.querySelector('[data-mode=weight]').click()");
+  const placed = await runPage(`[...document.querySelectorAll('.tile')].map((t) => { const nm = t.querySelector('.nm'); const aux = t.querySelector('.aux');
+    return { name: nm.firstChild ? nm.firstChild.textContent : '', whole: nm.scrollWidth <= nm.clientWidth + 0.5 || !nm.querySelector('.aux'),
+      where: !aux ? 'none' : aux.parentElement === t ? 'line' : aux.parentElement === nm ? 'name' : 'value' }; })`);
+  assert.ok(placed.every((t) => t.whole), JSON.stringify(placed));                         // (the name never cut by it)
+  assert.ok(new Set(placed.map((t) => t.where)).size >= 2, JSON.stringify(placed));       // (more than one place used)
+  await capture(win, 'mixed');
   await runPage("document.querySelector('[data-location=account_storage]').click()");
   chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
   await openMenu();
