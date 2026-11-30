@@ -1,47 +1,29 @@
-// dialog-place.js (user 2026-12-01, every overlay alike): a dialog card opens in the exact middle of the game window
-// (P1), of the primary monitor without one or with it minimized (P2), of its parent dialog (P3) - kept inside the work
-// area, never stepping aside for our own overlays. Stand-in screens, no Electron. Points in DIP.
+// Dialog placement in 무게추 (user 2026-12-01, every program alike - the rule itself is shared/place.js): the game
+// window's exact middle (P1), the primary monitor's without one or with it minimized (P2); never stepping aside for
+// the overlays. Here: shared/place.js on stand-in screens, and that 아이템 무게 설정 uses it.
+'use strict';
 
-const suite = require('./lib/check')();
-const check = (what, cond, extra) => suite.check(what, cond, extra === undefined ? '' : JSON.stringify(extra));
-const { center, areaFor } = require('../src/dialog-place');
+const fs = require('node:fs');
+const path = require('node:path');
+const t = require('./lib/check')();
+const { center, gameAnchor } = require('../src/shared/place');
 
 const primary = { x: 0, y: 0, width: 1920, height: 1040 };
-const second = { x: 1920, y: 0, width: 2560, height: 1400 };
-const scr = {
-  getPrimaryDisplay: () => ({ workArea: primary }),
-  getDisplayMatching: (r) => ({ workArea: r.x >= 1920 ? second : primary }),
-};
-const mid = (r) => [r.x + r.width / 2, r.y + r.height / 2];
+const scr = { getPrimaryDisplay: () => ({ workArea: primary }), getDisplayMatching: () => ({ workArea: primary }) };
+const mid = (r) => JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]);
+const same = (r) => r;
 
-// P1: the game window's middle, both ways (no more a third / a quarter down)
-const game = { x: 100, y: 80, width: 1600, height: 900 };
-let r = center({ width: 340, height: 140 }, game, areaFor(game, scr));
-check('P1: the exact middle of the game window', JSON.stringify(mid(r)) === JSON.stringify(mid(game)), r);
-check('P1: the size kept', r.width === 340 && r.height === 140, r);
+const g = gameAnchor({ found: true, minimized: false, rect: [100, 80, 1600, 900] }, same);
+let r = center(590, 430, g, { scr });
+t.check('P1: the exact middle of the game window', mid(r) === mid(g), JSON.stringify(r));
+t.check('P2: a minimized game -> no anchor', gameAnchor({ found: true, minimized: true, rect: [100, 80, 1600, 900] }, same) === null);
+r = center(590, 430, null, { scr });
+t.check('P2: the middle of the primary work area', mid(r) === mid(primary), JSON.stringify(r));
 
-// P1 on the second monitor
-const game2 = { x: 2000, y: 100, width: 1280, height: 720 };
-r = center({ width: 700, height: 560 }, game2, areaFor(game2, scr));
-check('P1 on another monitor: its middle there', JSON.stringify(mid(r)) === JSON.stringify(mid(game2)), r);
+const main = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+const body = main.slice(main.indexOf('function settingsPlacement'), main.indexOf('function placeSettings'));
+t.check('아이템 무게 설정: placed by shared/place.js over gameRect()', /placeLib\.center\(/.test(body) && /gameRect\(\)/.test(body));
+t.check('아이템 무게 설정: not the widget\'s monitor, not a third down', !/win\.getBounds|\/ 3\b/.test(body));
+t.check('gameRect() is null for a minimized game (P2, not its last place)', /game\.minimized/.test(main.slice(main.indexOf('function gameRect'), main.indexOf('function gameRect') + 300)));
 
-// P2: no game (or minimized - main.js hands null): the primary monitor's work area
-r = center({ width: 340, height: 140 }, null, areaFor(null, scr));
-check('P2: the middle of the primary work area', JSON.stringify(mid(r)) === JSON.stringify(mid(primary)), r);
-
-// P3: over a parent dialog
-const parent = { x: 610, y: 240, width: 700, height: 560 };
-r = center({ width: 340, height: 160 }, parent, areaFor(parent, scr));
-check('P3: the middle of the parent dialog', JSON.stringify(mid(r)) === JSON.stringify(mid(parent)), r);
-
-// kept inside: a game window hanging off the screen, a card bigger than the area
-r = center({ width: 700, height: 560 }, { x: -900, y: 700, width: 1000, height: 600 }, primary);
-check('a game half off the screen: the card stays 10 inside the work area', r.x === 10 && r.y + r.height === primary.height - 10, r);
-r = center({ width: 3000, height: 2000 }, game, primary);
-check('a card bigger than the area: shrunk to it, 10 inside', r.width === 1900 && r.height === 1020 && r.x === 10 && r.y === 10, r);
-
-// fractions (zoom) come back whole
-r = center({ width: 340 * 1.25, height: 141.6 }, game, primary);
-check('whole pixels', [r.x, r.y, r.width, r.height].every(Number.isInteger), r);
-
-process.exitCode = suite.done() ? 0 : 1;
+process.exitCode = t.done() ? 0 : 1;

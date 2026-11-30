@@ -23,7 +23,7 @@ const updater = require('./shared/updater');
 const trayState = require('./shared/tray-state');
 const nogameLib = require('./shared/nogame');
 const autoreadLib = require('./autoread');
-const { center, areaFor } = require('./dialog-place');
+const placeLib = require('./shared/place');
 const autostartLib = require('./shared/autostart');
 const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
 const { snapshot } = require('./connector');
@@ -80,7 +80,6 @@ const keys = createDragKeys({ send: (on) => {
   if (tracker?.stdin.writable) tracker.stdin.write(on ? 'keys on\n' : 'keys off\n');
 } });
 const modal = () => settings && !settings.isDestroyed();
-const overlayRects = () => win?.isVisible() ? [win.getBounds()] : [];
 const scale = () => cfg.scale / 100;
 const prefs = () => ({ preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false });
 const safePage = (window) => {
@@ -115,7 +114,7 @@ function makeUpdateUi() {
     previousDir: () => path.join(process.resourcesPath, '.update', 'previous'),
     installOpts: () => ({ appDir: path.join(process.resourcesPath, 'app'), keep: [], launch: process.execPath, launchCwd: path.dirname(process.execPath),
       launchArgs: autoHidden() ? autostartLib.FLAG : '' }),
-    cfg: () => cfg, saveCfg, near: gameRect, avoid: overlayRects,
+    cfg: () => cfg, saveCfg, near: gameRect,
     page: (m) => { if (m.type === 'update-toast') toast?.notify({ text: m.text, level: m.level || 'info' }); else message(win, m); },
     quit: () => app.quit(),
     zoom: scale,
@@ -139,13 +138,13 @@ function logLine(level, messageText, detail) {
 }
 
 function openLog(id) {
-  logUi ??= applogUiLib.create({ log: applog, title: '무게추', zoom: scale, near: gameRect, avoid: overlayRects });
+  logUi ??= applogUiLib.create({ log: applog, title: '무게추', zoom: scale, near: gameRect });
   logUi.open(id);
 }
 
 function askNotice(mode) {
   return consent.ask({ dir: __dirname, iconDir: ASSETS, title: '무게추 — 이용 안내', mode, zoom: scale(), onShown: markHealthy,
-    near: gameRect, avoid: overlayRects, seen: cfg.notice || 0 });
+    near: gameRect, seen: cfg.notice || 0 });
 }
 
 function raiseDialogs() {
@@ -277,13 +276,13 @@ function startTracker() {
 }
 
 // 아이템 무게 설정: the middle of the game window, or of the primary monitor without one / with it minimized
-// (dialog-place.js - user 2026-12-01, every overlay alike)
+// (shared/place.js - user 2026-12-01, every program alike)
 function settingsPlacement() {
   const anchor = gameRect();
-  const area = areaFor(anchor, screen);
+  const area = placeLib.areaOf(anchor);
   const { l, r, t, b } = cardwin.MARGIN;
   const zoom = Math.min(scale(), area.width / (590 + l + r), area.height / (430 + t + b));
-  return { zoom, bounds: cardwin.toWindow(center({ width: 590 * zoom, height: 430 * zoom }, anchor, area), zoom) };
+  return { zoom, bounds: cardwin.toWindow(placeLib.center(590 * zoom, 430 * zoom, anchor), zoom) };
 }
 
 function placeSettings() {
