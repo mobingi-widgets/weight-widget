@@ -62,6 +62,10 @@ let state = { phase: 'loading', items: [], inventory: null };
 let selection = null;
 let pending = false;
 
+// the 2 s raise, only where the order is wrong (user 2026-12-01: the flicker - shared/zorder.js; gamewin.ps1 "zorder")
+const zorder = require('./shared/zorder').create({
+  ask: (id, hwnds) => { if (!tracker?.stdin?.writable) return false; tracker.stdin.write(`zorder ${id} ${hwnds.join(',')}\n`); return true; },
+});
 const keys = createDragKeys({ send: (on) => {
   if (tracker?.stdin.writable) tracker.stdin.write(on ? 'keys on\n' : 'keys off\n');
 } });
@@ -239,6 +243,7 @@ function startTracker() {
     let next;
     try { next = JSON.parse(line); } catch { return; }
     if (next.type === 'keys') { keys.feed(next); return; }
+    if (next.type === 'zorder') { zorder.reply(next); return; }     // (the windows' real order: shared/zorder.js)
     game = next;
     noGame?.tick(!!game.found);
     place();
@@ -475,7 +480,7 @@ else {
       under: raiseDialogs, onLog: openLog, settings: () => cfg.toast,
       save: (patch) => saveCfg({ toast: { ...cfg.toast, ...patch } }),
     });
-    layerTimer = setInterval(raise, 2000);
+    layerTimer = setInterval(() => zorder.arrange(raise), 2000);   // (only what is out of place moves - no flicker)
     if (smoke) {
       await require('../test/smoke').run({ win, settings: () => settings, menu: () => menu?.window(), smoke,
         tip: tip.window, toast: toast.window, raise, lock,

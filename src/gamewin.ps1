@@ -8,6 +8,9 @@
 # those two keys, only during a drag.
 # stdin "front" (the end of a drag, 2026-12-01): the game window back in front - the drag's catcher took the focus.
 # Windows lets a process the foreground program started do it; answers {"type":"front","ok":..}.
+# stdin "zorder <id> <hwnd>,<hwnd>,..." (2026-12-01, shared/zorder.js - only what is out of place is raised, no
+# flicker): answers {"type":"zorder","id":..,"order":[..],"topmost":[..]} - those windows and the game's ("game"),
+# top first, as Windows stacks them now, and which of them are always-on-top. Reads only.
 # Keep this file ASCII: Windows PowerShell 5.1 reads a BOM-less script in the system
 # code page, so the window title is built from character codes below.
 param([int]$Owner = 0)
@@ -49,6 +52,7 @@ public static class ManghoGameWin {
           l = l.Trim();
           if (l == "keys on") Watch = true; else if (l == "keys off") Watch = false;
           else if (l == "front") { string r = Front(); lock (Console.Out) { Console.Out.WriteLine(r); Console.Out.Flush(); } }
+          else if (l.StartsWith("zorder ")) { string r = Z(l.Substring(7)); lock (Console.Out) { Console.Out.WriteLine(r); Console.Out.Flush(); } }
         }
       } catch (Exception) { }
     });
@@ -63,6 +67,35 @@ public static class ManghoGameWin {
       ok = hwnd != IntPtr.Zero && SetForegroundWindow(hwnd);
     } catch (Exception) { }
     return "{\"type\":\"front\",\"ok\":" + (ok ? "true" : "false") + "}";
+  }
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+  // "<id> <hwnd>,<hwnd>,..." -> those windows and the game's, top first (EnumWindows goes down the z-order), and the
+  // always-on-top ones (WS_EX_TOPMOST)
+  public static string Z(string arg) {
+    string id = "0";
+    StringBuilder o = new StringBuilder();
+    StringBuilder t = new StringBuilder();
+    try {
+      string[] parts = arg.Trim().Split(' ');
+      id = parts[0];
+      long n;
+      if (!long.TryParse(id, out n)) id = "0";
+      System.Collections.Generic.HashSet<long> want = new System.Collections.Generic.HashSet<long>();
+      if (parts.Length > 1) foreach (string s in parts[1].Split(',')) { long v; if (long.TryParse(s, out v)) want.Add(v); }
+      if (hwnd == IntPtr.Zero || !IsWindow(hwnd)) hwnd = Find();
+      long game = hwnd.ToInt64();
+      EnumWindows(delegate (IntPtr h, IntPtr l) {
+        long v = h.ToInt64();
+        bool mine = want.Contains(v);
+        if (!mine && (game == 0 || v != game)) return true;
+        string name = mine ? "\"" + v + "\"" : "\"game\"";
+        if (o.Length > 0) o.Append(',');
+        o.Append(name);
+        if (mine && (GetWindowLongPtr(h, -20).ToInt64() & 0x8) != 0) { if (t.Length > 0) t.Append(','); t.Append(name); }
+        return true;
+      }, IntPtr.Zero);
+    } catch (Exception) { }
+    return "{\"type\":\"zorder\",\"id\":" + id + ",\"order\":[" + o + "],\"topmost\":[" + t + "]}";
   }
   public static string Keys() {
     bool lb = (GetAsyncKeyState(0x01) & 0x8000) != 0;
