@@ -66,6 +66,17 @@ function split(items, x, y, w, h) {
   }
 }
 
+// nothing read and the connector not answering: the broken plug in the middle, why in its tooltip; the total and the
+// bottom badge go (no "—" over and over - user 2026-11-30)
+function offline() {
+  map.hidden = true;
+  $('blank').hidden = true;
+  $('offline').hidden = false;
+  document.body.classList.add('offline');
+  $('offline').tipModel = { title: 'AI 커넥터 연결 실패', lines: [state.error, '☰ → 다시 조회를 누릅니다.'] };
+  $('offline').setAttribute('aria-label', 'AI 커넥터 연결 실패 · ' + state.error);
+}
+
 function empty(mark, title, lines = []) {
   map.hidden = true;
   $('blank').hidden = false;
@@ -145,6 +156,8 @@ function render() {
     ? format.format(state.inventory.current) + ' / ' + format.format(state.inventory.max) : '';
   $('bag').tipModel = { title: '인벤토리 무게', lines: ['게임의 현재 무게와 최대 무게를 표시합니다.'] };
   renderCoverage(items, known);
+  $('offline').hidden = true;
+  document.body.classList.remove('offline');
   showTip(null);
   map.replaceChildren();
   $('detail').textContent = '';
@@ -152,8 +165,7 @@ function render() {
   if (!state.updatedAt) {
     $('total').textContent = '—';
     $('total').tipModel = $('coverage').tipModel;
-    if (state.phase === 'off') empty('—', 'AI 커넥터 꺼짐', [state.error, '켠 뒤 ☰ → 다시 조회를 누릅니다.']);
-    else if (state.phase === 'error') empty('!', 'AI 커넥터 연결', [state.error, '☰ → 다시 조회를 누릅니다.']);
+    if (state.phase === 'off' || state.phase === 'error') offline();
     else empty('…', '조회 중', ['AI 커넥터에서 보관처를 읽습니다.']);
     return;
   }

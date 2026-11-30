@@ -203,11 +203,11 @@ function publishState() {
 // what the overlay's tooltip says for a failed read (connector.js statuses)
 function connectorText(error) {
   switch (error.status) {
-    case 'off': return error.reason === 'game_off' ? '마비노기 모바일이 꺼져 있습니다.' : '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.';
+    case 'off': return error.reason === 'game_off' ? '게임이 꺼져 있습니다.' : '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.';
     case 'noexe': return 'MabinogiMobile_CLI.exe를 찾지 못했습니다.';
     case 'blocked': return '게임에 AI 에이전트 확인 창이 떠 있습니다.';
-    case 'timeout': return 'AI 커넥터가 제때 답하지 않았습니다.';
-    default: return 'AI 커넥터의 응답을 읽을 수 없습니다.';
+    case 'timeout': return 'AI 커넥터 응답이 없습니다.';
+    default: return 'AI 커넥터 응답이 없습니다.';
   }
 }
 

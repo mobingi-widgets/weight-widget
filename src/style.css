@@ -60,6 +60,11 @@ button:disabled { opacity: .45; cursor: default; }
 /* this app's own: the treemap (an area per item, its category's colour) */
 #map, #blank { grid-row: 2; position: relative; background: rgba(0,0,0,.22); border-radius: 6px; overflow: hidden; }
 #blank { display: grid; place-items: center; color: var(--muted); font-size: 26px; opacity: .7; }
+/* the broken plug (망호 스캐너's .empty-state: the picture, its words under it) */
+#offline { grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  color: #b9c0cb; font-size: calc(12px * var(--font-scale)); font-weight: 600; line-height: calc(16px * var(--font-scale)); }
+#offline svg { display: block; width: 164px; max-width: 100%; height: auto; color: #8d9199; }
+body.offline #total, body.offline #bag, body.offline #coverage { visibility: hidden; }
 .tile { --tile: #354d65; position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 1px solid rgba(16,19,25,.9); border-radius: 5px; background: var(--tile); text-align: left; color: var(--white); }
 .tile:hover { filter: brightness(1.18); }
 .tile > span { max-width: 100%; padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

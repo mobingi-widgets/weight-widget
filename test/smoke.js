@@ -29,9 +29,10 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   assert.equal(win.isFocusable(), false);
   const runPage = (source) => win.webContents.executeJavaScript(source);
   chooseFixture({ phase: 'error', items: [], error: 'AI 커넥터를 확인해 주세요.' });
-  await waitFor(() => runPage("document.querySelector('#blank-mark').textContent === '!'"), 'connector badge');
-  assert.equal(await runPage("document.body.innerText.includes('AI 커넥터')"), false);
-  await runPage("document.querySelector('#blank').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
+  // any failure before a first read: the broken plug and its one line (the why only in the tooltip)
+  await waitFor(() => runPage("!document.querySelector('#offline').hidden"), 'connector picture');
+  assert.equal(await runPage("document.body.innerText.includes('확인해 주세요')"), false);
+  await runPage("document.querySelector('#offline').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
   const tooltip = tip();
   const opacityCalls = [];
   const setOpacity = tooltip.setOpacity.bind(tooltip);
@@ -42,10 +43,13 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
 
   // the connector off (exit 5): quiet - a dim "—", no "!", why in the tooltip
   chooseFixture({ phase: 'off', error: '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.', items: [], inventory: null });
-  await waitFor(() => runPage("document.querySelector('#coverage-label').textContent === '—'"), 'connector off');
-  assert.equal(await runPage("document.querySelector('#coverage').classList.contains('dim') && !document.querySelector('#coverage').classList.contains('bad')"), true);
-  assert.equal(await runPage("document.querySelector('#blank-mark').textContent"), '—');
-  assert.equal(await runPage("document.querySelector('#coverage').tipModel.title"), 'AI 커넥터 꺼짐');
+  // nothing read yet: the broken plug in the middle and its words; the total and the bottom badge gone
+  await waitFor(() => runPage("!document.querySelector('#offline').hidden"), 'connector off');
+  assert.equal(await runPage("document.querySelector('#offline span').textContent"), 'AI 커넥터 연결 실패');
+  assert.equal(await runPage("document.querySelector('#blank').hidden && document.querySelector('#map').hidden"), true);
+  assert.equal(await runPage("['#total', '#coverage'].every((s) => getComputedStyle(document.querySelector(s)).visibility === 'hidden')"), true);
+  assert.equal(await runPage("document.querySelector('#offline').tipModel.lines[0]"), '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.');
+  assert.equal(await runPage("document.querySelectorAll('#offline svg use').length"), 2);
   await capture(win, 'off');
   // read, nothing in the storage: the blank mark, no tiles
   chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: [], inventory: { current: 0, max: 450 } });

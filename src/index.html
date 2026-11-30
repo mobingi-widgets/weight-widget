@@ -31,6 +31,25 @@
     </div>
     <div id="map" aria-label="품목 트리맵" role="group"></div>
     <div id="blank" class="tipm" hidden><span id="blank-mark"></span></div>
+    <!-- the connector not answering, nothing read yet (user 2026-11-30): a plug broken in two - 망호 스캐너's empty
+         picture (index.html #empty-tab: the same jagged cut, the halves tilted +20° / -24°), without its water -->
+    <div id="offline" class="tipm" hidden>
+      <svg viewBox="0 0 154 59" aria-hidden="true" focusable="false">
+        <defs>
+          <g id="plug" fill="currentColor">
+            <rect x="0" y="8.2" width="7" height="1.6" rx="0.8"/>
+            <rect x="6.4" y="4.2" width="8.6" height="9.6" rx="2"/>
+            <rect x="14.6" y="5.8" width="5.6" height="1.8" rx="0.6"/>
+            <rect x="14.6" y="10.4" width="5.6" height="1.8" rx="0.6"/>
+          </g>
+          <clipPath id="plug-left"><path d="M -2 -2 H 12 L 12.7 3 11.4 7 13 9.7 11 12.6 12.2 20 H -2 Z"/></clipPath>
+          <clipPath id="plug-right"><path d="M 26 -2 H 12 L 12.7 3 11.4 7 13 9.7 11 12.6 12.2 20 H 26 Z"/></clipPath>
+        </defs>
+        <g transform="translate(69 30) rotate(20) scale(3.8) translate(-12 -9)"><use href="#plug" clip-path="url(#plug-left)"/></g>
+        <g transform="translate(85 34) rotate(-24) scale(3.8) translate(-12 -9)"><use href="#plug" clip-path="url(#plug-right)"/></g>
+      </svg>
+      <span>AI 커넥터 연결 실패</span>
+    </div>
     <footer>
       <div id="detail" class="tipm" aria-live="polite"></div>
       <span id="coverage" class="badge tipm">
