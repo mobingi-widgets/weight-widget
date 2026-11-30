@@ -1,0 +1,139 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { BrowserWindow } = require('electron');
+const { readItems } = require('../src/model');
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(condition, label) {
+  for (let i = 0; i < 120; i++) {
+    const value = await condition();
+    if (value) return value;
+    await sleep(50);
+  }
+  throw new Error('page did not reach expected state: ' + label);
+}
+
+async function capture(window, name) {
+  const output = process.env.WEIGHT_WIDGET_CAPTURE;
+  if (!output) return;
+  await window.webContents.executeJavaScript("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  fs.writeFileSync(path.join(output, name + '.png'), (await window.webContents.capturePage()).toPNG());
+}
+
+async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGame, chooseFixture }) {
+  const configFile = path.join(path.dirname(smoke), 'overlay.json');
+  assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).notice, 1);
+  assert.equal(win.isFocusable(), false);
+  const runPage = (source) => win.webContents.executeJavaScript(source);
+  chooseFixture({ phase: 'error', items: [], error: 'AI 커넥터를 확인해 주세요.' });
+  await waitFor(() => runPage("document.querySelector('#blank-mark').textContent === '!'"), 'connector badge');
+  assert.equal(await runPage("document.body.innerText.includes('AI 커넥터')"), false);
+  await runPage("document.querySelector('#blank').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
+  const tooltip = tip();
+  const opacityCalls = [];
+  const setOpacity = tooltip.setOpacity.bind(tooltip);
+  tooltip.setOpacity = (value) => { opacityCalls.push(value); return setOpacity(value); };
+  const runTip = (source) => tooltip.webContents.executeJavaScript(source);
+  await waitFor(() => runTip("document.querySelector('#tip').textContent.includes('다시 조회')").catch(() => false), 'connector tooltip');
+  assert.equal(tooltip.isFocusable(), false);
+
+  const raw = { DisplayName: '<color=#FFC448>생명의 마나석</color>', Category: 'Ingredient', CategoryDisplayName: '재료', Count: 100 };
+  const fixture = readItems(['inventory', 'character_storage', 'account_storage'].map((Location) => ({ ...raw, Location })));
+  fixture.push(...readItems([
+    { ...raw, DisplayName: '예시 통나무', Location: 'inventory', Count: 220 },
+    { ...raw, DisplayName: '얼음의 결정', Location: 'inventory', Count: 140 },
+    { ...raw, DisplayName: '상급 항마석 가루', Location: 'inventory', Count: 320 },
+    { ...raw, DisplayName: '긴 줄기', Location: 'inventory', Count: 75 },
+  ]));
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 270, max: 450 } });
+  await waitFor(() => runPage("document.querySelectorAll('.tile').length === 4"), 'initial treemap');
+  assert.equal(await runPage("document.querySelectorAll('[title], #edit, #blank-action').length"), 0);
+  assert.equal(await runPage("document.querySelector('#coverage').textContent"), '4/5');
+  await capture(win, 'overlay');
+  opacityCalls.length = 0;
+  await runPage("document.querySelector('.tile').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))");
+  await waitFor(() => runTip("document.querySelector('#tip').textContent.includes('개당 무게')"), 'item tooltip');
+  await waitFor(() => opacityCalls.includes(1), 'tooltip revealed after measurement');
+  assert.ok(tooltip.getBounds().height >= 75);
+  await capture(tooltip, 'tooltip');
+
+  const initialWidth = win.getBounds().width;
+  const openMenu = () => runPage("document.querySelector('#menu').click()");
+  await openMenu();
+  await waitFor(() => opacityCalls.at(-1) === 0, 'tooltip concealed under the menu');
+  const menuWindow = await waitFor(menu, 'open menu');
+  const runMenu = (source) => menuWindow.webContents.executeJavaScript(source);
+  await waitFor(() => runMenu("document.querySelectorAll('.row.stepper').length === 2"), 'menu scale and text options');
+  for (const label of ['개발 버전입니다', '아이템 무게 설정', '알림', '자동 잠금']) {
+    assert.equal(await runMenu(`document.body.textContent.includes(${JSON.stringify(label)})`), true);
+  }
+  await capture(menuWindow, 'menu');
+  await runMenu("document.querySelectorAll('.row.stepper')[1].querySelector('.icon-btn:last-child').click()");
+  await waitFor(() => runPage("document.documentElement.style.getPropertyValue('--font-scale') === '1.1'"), 'text increase');
+  assert.equal(win.getBounds().width, initialWidth);
+  await runMenu("document.querySelectorAll('.row.stepper')[0].querySelector('.icon-btn:last-child').click()");
+  await waitFor(() => win.getBounds().width > initialWidth, 'overlay scale increase');
+  const savedDisplay = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+  assert.equal(savedDisplay.scale, 110);
+  assert.equal(savedDisplay.text, 110);
+  await runMenu("window.ctx.pick('__close')");
+
+  await runPage("document.querySelector('[data-location=account_storage]').click()");
+  await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'account storage');
+  await openMenu();
+  await runMenu("Array.from(document.querySelectorAll('.row.item')).find(row => row.textContent.includes('아이템 무게 설정')).click()");
+  const card = await waitFor(() => settings() && !settings().webContents.isLoading() && settings().isVisible() && settings(), 'open modal');
+  assert.ok(Math.abs(card.webContents.getZoomFactor() - 1.1) < 0.001);
+  const runCard = (source) => card.webContents.executeJavaScript(source);
+  await waitFor(() => runCard("document.querySelector('#base').textContent === '0.01'"), 'modal default');
+  assert.equal(await runCard("document.querySelector('#name').textContent"), '생명의 마나석');
+  assert.equal(await runCard("getComputedStyle(document.querySelector('#name span')).color"), 'rgb(255, 196, 72)');
+  await runCard("document.querySelector('#search').value = 'FFC448'; document.querySelector('#search').dispatchEvent(new Event('input'))");
+  assert.equal(await runCard("document.querySelector('#items').children.length"), 0);
+  await runCard("document.querySelector('#search').value = '마나석'; document.querySelector('#search').dispatchEvent(new Event('input'))");
+  assert.equal(await runCard("document.querySelector('#items button span').textContent"), '생명의 마나석');
+  const order = [];
+  for (const [name, window] of [['overlay', win], ['toast', toast()], ['dialog', card]]) {
+    window.moveTop = () => { order.push(name); };
+  }
+  await runCard("document.querySelector('#weight').value = '0.03'; document.querySelector('#save').click()");
+  await waitFor(() => runPage("document.querySelector('#total').textContent === '3'"), 'saved override');
+  await waitFor(() => order.includes('toast') && order.lastIndexOf('dialog') > order.lastIndexOf('toast'), 'dialog stays above a new toast');
+  order.length = 0;
+  raise();
+  assert.deepEqual(order, ['overlay', 'toast', 'dialog']);
+  const data = path.join(path.dirname(smoke), 'weight-overrides.json');
+  assert.equal(Object.values(JSON.parse(fs.readFileSync(data, 'utf8')).items)[0], 0.03);
+  await runCard("document.querySelector('#search').value = ''; document.querySelector('#search').dispatchEvent(new Event('input'))");
+  await capture(card, 'settings');
+  await runCard("document.querySelector('#reset').click()");
+  await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'restored default');
+  assert.deepEqual(JSON.parse(fs.readFileSync(data, 'utf8')).items, {});
+  await runCard("document.querySelector('#done').click()");
+  await waitFor(() => !settings(), 'close modal');
+
+  await openMenu();
+  await runMenu("window.ctx.pick('applog')");
+  const log = await waitFor(() => BrowserWindow.getAllWindows().find((window) => window.isVisible() && window.webContents.getURL().endsWith('/applog.html')), 'app log');
+  await waitFor(() => log.webContents.executeJavaScript("document.body.textContent.includes('개당 무게를 저장했습니다')"), 'log entries');
+  log.close();
+
+  setGame({ found: true, minimized: false, front: 'game', rect: [0, 0, 1200, 800] });
+  await openMenu();
+  await runMenu("window.ctx.pick('lock-toggle')");
+  await waitFor(() => JSON.parse(fs.readFileSync(configFile, 'utf8')).lock === true, 'lock toggle');
+  await runMenu("window.ctx.pick('__close')");
+  const now = Date.now();
+  lock.sample({ x: -2000, y: -2000 }, now);
+  lock.sample({ x: -2000, y: -2000 }, now + 3500);
+  assert.equal(lock.locked(), true);
+  await waitFor(() => runPage("document.body.classList.contains('locked')"), 'lock dims overlay');
+  lock.menuAct('lock-release');
+  assert.equal(lock.locked(), false);
+  fs.writeFileSync(smoke, JSON.stringify({ ok: true }));
+}
+
+module.exports = { run };

@@ -1,0 +1,13 @@
+{
+  "name": "weight-widget",
+  "version": "0.1.1",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "test": "node --test test/model.test.js && node test/page.js",
+    "test:page": "node test/page.js"
+  },
+  "devDependencies": {
+    "electron": "45.3.1"
+  }
+}

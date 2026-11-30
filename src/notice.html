@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="notice-version" content="1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+<title>무게추 — 이용 안내</title>
+<link rel="stylesheet" href="notice.css">
+</head>
+<body>
+<main>
+  <h1>무게추를 켜면</h1>
+  <p>AI 커넥터로 보관처별 아이템을 읽어 무게와 수량을 표시합니다.</p>
+  <h2>AI 커넥터</h2>
+  <ul>
+    <li>시작할 때와 ☰ → 다시 조회를 누를 때 인벤토리·내 창고·계정창고의 품목명, 분류, 수량, 보관 위치와 잠금 여부를 읽습니다.</li>
+    <li>인벤토리의 현재 무게와 최대 무게를 읽습니다.</li>
+    <li>무료 조회 명령만 사용합니다. 게임 창의 위치와 크기는 Windows에서 확인합니다.</li>
+  </ul>
+  <h2>이 PC에 저장하는 정보</h2>
+  <ul>
+    <li><code>%APPDATA%\weight-widget-dev\overlay.json</code>에 화면·알림 설정과 안내 동의 판·시각을 저장합니다.</li>
+    <li><code>weight-overrides.json</code>에 직접 입력한 품목별 개당 무게를 저장합니다. 조회한 보관처 목록과 수량은 메모리에 둡니다.</li>
+    <li><code>logs\</code>에 앱 동작과 조회 오류를 30일 보관합니다. 경로의 Windows 사용자 이름은 가립니다. 앱 로그에 캐릭터와 재고 내용을 넣지 않습니다.</li>
+    <li>워크스페이스의 조회 도구가 명령과 결과 요약을 로컬 실행 기록에 남깁니다.</li>
+  </ul>
+  <h2>다시 보기</h2>
+  <ul>
+    <li>☰ → 이용 안내 보기에서 다시 읽을 수 있습니다.</li>
+    <li>마비노기 모바일의 비공식 팬 도구입니다.</li>
+  </ul>
+</main>
+<footer><span class="ver">이용 안내 1판</span><span id="buttons"></span></footer>
+<script src="notice.js"></script>
+</body>
+</html>

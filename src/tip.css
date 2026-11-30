@@ -1,0 +1,10 @@
+* { box-sizing: border-box; }
+:root { --text: 1; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body { font: 700 calc(var(--text) * 11px)/1.4 "Malgun Gothic", "Segoe UI", sans-serif; color: #e7e3da; }
+#tip { position: absolute; width: max-content; max-width: calc(var(--text) * 270px); padding: 6px 8px;
+  border-radius: 9px; background: rgba(14,17,22,.96); border: 1px solid rgba(255,255,255,.16); overflow-wrap: anywhere; }
+strong { display: block; color: #fff; margin-bottom: 2px; }
+table { border-collapse: collapse; }
+td:first-child { padding-right: 10px; color: #aeb8c1; font-weight: 400; }
+p { margin: 2px 0 0; }
