@@ -43,6 +43,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 #detail { color: #f1f1ed; min-height: 16px; }
 #coverage { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--muted); font-size: calc(11px * var(--font-scale)); }
 #coverage.bad { color: #ffc68e; }
+#coverage.dim { opacity: .55; }
 #coverage-bar { display: inline-flex; width: 36px; height: 5px; overflow: hidden; border-radius: 4px; background: rgba(255,255,255,.14); }
 #coverage-bar > span { display: block; background: #ffd08c; }
 #lockhint .lk { display: block; width: 1em; height: 1em; color: transparent; background: #f2eee6; mask: url('lock.svg') center / contain no-repeat; }

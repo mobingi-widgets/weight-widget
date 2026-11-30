@@ -152,6 +152,17 @@ function publishState() {
   message(settings, { weights: rows, selected: selection });
 }
 
+// what the overlay's tooltip says for a failed read (connector.js statuses)
+function connectorText(error) {
+  switch (error.status) {
+    case 'off': return error.reason === 'game_off' ? '마비노기 모바일이 꺼져 있습니다.' : '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.';
+    case 'noexe': return 'MabinogiMobile_CLI.exe를 찾지 못했습니다.';
+    case 'blocked': return '게임에 AI 에이전트 확인 창이 떠 있습니다.';
+    case 'timeout': return 'AI 커넥터가 제때 답하지 않았습니다.';
+    default: return 'AI 커넥터의 응답을 읽을 수 없습니다.';
+  }
+}
+
 async function refresh(manual = false) {
   if (pending) return;
   pending = true;
@@ -163,9 +174,10 @@ async function refresh(manual = false) {
     const entry = logLine('info', '보관처를 조회했습니다');
     if (manual) toast?.notify({ text: '보관처를 조회했습니다', level: 'info', log: entry?.id });
   } catch (error) {
-    state = { ...state, phase: 'error', error: error instanceof SyntaxError || error.message === 'unexpected item response' || error.message === 'no recognized item rows'
-      ? 'AI 커넥터의 응답을 읽을 수 없습니다.' : error.message };
-    logLine('warn', '보관처를 조회하지 못했습니다', state.error);
+    // the connector off (exit 5) is quiet: a dim mark, why in its tooltip, one info line in the log - no "!"
+    const off = error.status === 'off';
+    state = { ...state, phase: off ? 'off' : 'error', error: connectorText(error) };
+    logLine(off ? 'info' : 'warn', '보관처를 조회하지 못했습니다', `${error.status || 'bad'} · ${error.message}`);
   } finally {
     pending = false;
     publishState();

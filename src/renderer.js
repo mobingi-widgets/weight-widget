@@ -81,7 +81,13 @@ function renderCoverage(items, known) {
   let label = known + '/' + items.length;
   let model = { title: '무게 확인', rows: counts };
   let share = null;
-  if (state.phase === 'error') {
+  if (state.phase === 'off') {
+    // the connector off: quiet - a dim mark, why in the tooltip
+    label = '—';
+    model = { title: 'AI 커넥터 꺼짐', lines: [state.error,
+      ...(state.updatedAt ? ['마지막으로 조회한 결과를 표시합니다.'] : []),
+      '켠 뒤 ☰ → 다시 조회를 누릅니다.'] };
+  } else if (state.phase === 'error') {
     label = '!';
     model = { title: 'AI 커넥터', lines: [state.error,
       ...(state.updatedAt ? ['마지막으로 조회한 결과를 표시합니다.'] : []),
@@ -117,6 +123,7 @@ function renderCoverage(items, known) {
       lines: ['보관처의 전체 무게를 조회할 수 없어 수량으로 비교합니다.'] };
   }
   coverage.classList.toggle('bad', state.phase === 'error');
+  coverage.classList.toggle('dim', state.phase === 'off');
   coverage.tipModel = model;
   coverage.setAttribute('aria-label', model.title + ' · ' + label);
   $('coverage-label').textContent = label;
@@ -145,7 +152,8 @@ function render() {
   if (!state.updatedAt) {
     $('total').textContent = '—';
     $('total').tipModel = $('coverage').tipModel;
-    if (state.phase === 'error') empty('!', 'AI 커넥터 연결', [state.error, '☰ → 다시 조회를 누릅니다.']);
+    if (state.phase === 'off') empty('—', 'AI 커넥터 꺼짐', [state.error, '켠 뒤 ☰ → 다시 조회를 누릅니다.']);
+    else if (state.phase === 'error') empty('!', 'AI 커넥터 연결', [state.error, '☰ → 다시 조회를 누릅니다.']);
     else empty('…', '조회 중', ['AI 커넥터에서 보관처를 읽습니다.']);
     return;
   }
