@@ -46,6 +46,11 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   assert.equal(await runPage("document.querySelector('#coverage').classList.contains('dim') && !document.querySelector('#coverage').classList.contains('bad')"), true);
   assert.equal(await runPage("document.querySelector('#blank-mark').textContent"), '—');
   assert.equal(await runPage("document.querySelector('#coverage').tipModel.title"), 'AI 커넥터 꺼짐');
+  await capture(win, 'off');
+  // read, nothing in the storage: the blank mark, no tiles
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: [], inventory: { current: 0, max: 450 } });
+  await waitFor(() => runPage("!document.querySelector('#blank').hidden && document.querySelectorAll('.tile').length === 0"), 'empty storage');
+  await capture(win, 'empty');
 
   const raw = { DisplayName: '<color=#FFC448>생명의 마나석</color>', Category: 'Ingredient', CategoryDisplayName: '재료', Count: 100 };
   const fixture = readItems(['inventory', 'character_storage', 'account_storage'].map((Location) => ({ ...raw, Location })));

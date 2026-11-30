@@ -3,34 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="notice-version" content="1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-1PKXk10vqcNDlfz2MQiZE/spAWYa3siael28NmywQy0='">
 <title>무게추 — 이용 안내</title>
 <link rel="stylesheet" href="notice.css">
+<!-- Keep these styles in the signed notice so older versions can show them before an update. -->
+<style>
+  main { padding: 18px 22px 14px; word-break: keep-all; }
+  h1 { font-size: 21px; line-height: 1.35; }
+  .lead { margin: 4px 0 12px; }
+  .summary { margin: 0; padding: 2px 14px; border: 1px solid #354253; border-radius: 10px; background: #1b232e; }
+  .summary div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 10px; padding: 7px 0; }
+  .summary div + div { border-top: 1px solid #354253; }
+  .summary dt { color: #b9ddff; font-weight: 700; }
+  .summary dd { margin: 0; }
+  h2 { color: #ffd34a; }
+  li { margin: 4px 0; }
+  code { overflow-wrap: anywhere; }
+  footer { flex-wrap: wrap; align-items: center; }
+  footer .ver { color: #a0aab9; }
+  #buttons { flex-wrap: wrap; justify-content: flex-end; }
+  button.primary { background: #126e60; border-color: #248c7b; }
+  button:focus-visible { outline: 2px solid #b9ddff; outline-offset: 2px; }
+  @media (max-width: 370px) {
+    main, footer { padding-left: 14px; padding-right: 14px; }
+    .summary div { grid-template-columns: 1fr; gap: 2px; }
+  }
+</style>
 </head>
 <body>
 <main>
   <h1>무게추를 켜면</h1>
-  <p>AI 커넥터로 보관처별 아이템을 읽어 무게와 수량을 표시합니다.</p>
+  <p class="lead">인벤토리·내 창고·계정창고의 아이템을 AI 커넥터로 읽어 무게와 수량을 게임 창 위에 보여 줍니다.</p>
+  <dl class="summary">
+    <div>
+      <dt>게임</dt>
+      <dd>게임 창의 위치·크기를 확인하고, AI 커넥터의 무료 조회 두 가지만 씁니다. <b>게임 파일·메모리·통신에는 접근하지 않고, 정령의 날개를 쓰는 명령은 보내지 않습니다.</b></dd>
+    </div>
+    <div>
+      <dt>이 PC</dt>
+      <dd>설정·직접 입력한 개당 무게·앱 로그(30일)를 이 PC에만 저장합니다. 읽은 보관처 목록은 저장하지 않습니다.</dd>
+    </div>
+    <div>
+      <dt>외부 연결</dt>
+      <dd>새 버전을 GitHub에서 확인합니다. 그 밖의 접속은 없습니다.</dd>
+    </div>
+  </dl>
+
+  <h2>비공식 팬 도구</h2>
+  <ul>
+    <li>개인이 만들었으며 넥슨과 관계가 없습니다. 있는 그대로 제공되며, 게임 이용 규칙을 지키는 것은 사용자의 책임입니다.</li>
+    <li>기본 무게 DB는 게임 클라이언트에서 추출한 팬 데이터입니다(일부는 넥슨 공식 공지 값). 틀릴 수 있고, 문제가 되면 바로 내립니다.</li>
+  </ul>
+
   <h2>AI 커넥터</h2>
   <ul>
-    <li>시작할 때와 ☰ → 다시 조회를 누를 때 인벤토리·내 창고·계정창고의 품목명, 분류, 수량, 보관 위치와 잠금 여부를 읽습니다.</li>
-    <li>인벤토리의 현재 무게와 최대 무게를 읽습니다.</li>
-    <li>무료 조회 명령만 사용합니다. 게임 창의 위치와 크기는 Windows에서 확인합니다.</li>
+    <li>앱을 켤 때와 ☰ → <b>다시 조회</b>를 누를 때 마비노기 모바일의 <code>MabinogiMobile_CLI.exe</code>로 품목 이름·분류·수량·보관 위치(<code>get_items</code>)와 가방의 현재·최대 무게(<code>get_inventory</code>)를 읽습니다.</li>
+    <li>읽기만 합니다. 게임 설정의 "MM AI 에이전트 활성화"가 켜져 있어야 동작하고, 꺼져 있으면 아무것도 하지 않습니다. 켜 둔 동안에는 이 읽기도 그 기능을 쓰는 것으로 봅니다.</li>
   </ul>
+
+  <h2>무게</h2>
+  <ul>
+    <li>이름·분류가 같은데 무게가 다른 품목은 0으로 둡니다.</li>
+    <li>☰ → <b>아이템 무게 설정</b>에서 품목별 개당 무게를 직접 고칠 수 있고, 복원하면 기본값으로 돌아갑니다.</li>
+  </ul>
+
   <h2>이 PC에 저장하는 정보</h2>
   <ul>
-    <li><code>%APPDATA%\weight-widget-dev\overlay.json</code>에 화면·알림 설정과 안내 동의 판·시각을 저장합니다.</li>
-    <li><code>weight-overrides.json</code>에 직접 입력한 품목별 개당 무게를 저장합니다. 조회한 보관처 목록과 수량은 메모리에 둡니다.</li>
-    <li><code>logs\</code>에 앱 동작과 조회 오류를 30일 보관합니다. 경로의 Windows 사용자 이름은 가립니다. 앱 로그에 캐릭터와 재고 내용을 넣지 않습니다.</li>
-    <li>워크스페이스의 조회 도구가 명령과 결과 요약을 로컬 실행 기록에 남깁니다.</li>
+    <li><code>%APPDATA%\weight-widget\overlay.json</code> — 화면·알림 설정, 안내 판·동의 시각.</li>
+    <li><code>%APPDATA%\weight-widget\weight-overrides.json</code> — 직접 입력한 개당 무게.</li>
+    <li>앱 로그 — <code>%APPDATA%\weight-widget\logs\</code>에 30일 보관합니다. 캐릭터·재고 내용은 넣지 않습니다. ☰ → <b>앱 로그 보기</b>에서 볼 수 있습니다.</li>
+    <li>☰ → <b>부팅 시 자동 실행</b>을 켰을 때만 현재 사용자의 Windows 시작 항목 하나(<code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>의 <code>mobingi-weight-widget</code>)를 만듭니다. 처음엔 꺼져 있습니다.</li>
+    <li><code>%APPDATA%\weight-widget\update.log</code> — 업데이트 기록.</li>
   </ul>
-  <h2>다시 보기</h2>
+
+  <h2>접속과 업데이트</h2>
   <ul>
-    <li>☰ → 이용 안내 보기에서 다시 읽을 수 있습니다.</li>
-    <li>마비노기 모바일의 비공식 팬 도구입니다.</li>
+    <li>앱을 켤 때와 6시간마다 <code>github.com</code>에서 새 버전을 확인합니다. 사용자가 업데이트를 누르면 <code>release-assets.githubusercontent.com</code> 등 GitHub의 다운로드 서버에서 설치 파일을 받고, 공개키로 서명을 확인한 뒤 설치합니다.</li>
+  </ul>
+
+  <h2>다시 보기와 삭제</h2>
+  <ul>
+    <li>☰ → <b>이용 안내 보기</b>에서 다시 볼 수 있습니다.</li>
+    <li>삭제하려면 먼저 ☰ → <b>부팅 시 자동 실행</b>을 끄고, ☰ → 종료 후 프로그램 폴더와 <code>%APPDATA%\weight-widget\</code>를 지웁니다.</li>
   </ul>
 </main>
-<footer><span class="ver">이용 안내 1판</span><span id="buttons"></span></footer>
+<footer>
+  <span class="ver">이용 안내 1판 · 2026-11-30</span>
+  <span id="buttons"></span>
+</footer>
 <script src="notice.js"></script>
 </body>
 </html>

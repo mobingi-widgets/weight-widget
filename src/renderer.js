@@ -210,7 +210,7 @@ menu.onpointermove = (event) => {
 menu.onpointerup = menu.onpointercancel = () => { if (moved) api.send('drop'); pointer = null; };
 menu.onclick = () => { if (!moved) api.send('menu'); moved = false; };
 
-window.watchHitRects('.head button,.panel', (rects) => api.send('hits', rects));
+window.watchHitRects('.head button,#lockbtn,.panel', (rects) => api.send('hits', rects));
 api.subscribe((next) => {
   if (next.type === 'lock') { if (next.state !== 'open') showTip(null); return; }
   // a newer release is out: a dot on the ☰ (installing is in its menu)

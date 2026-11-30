@@ -43,6 +43,15 @@ try {
   assert.equal(fs.existsSync(declined), false);
   assert.equal(fs.existsSync(path.join(path.dirname(declined), 'overlay.json')), false);
   fs.mkdirSync(output, { recursive: true });
+  // the notice card as it is drawn (NOTICE_SHOT: a picture, then "no")
+  const shot = path.join(temp, 'shot');
+  fs.mkdirSync(shot);
+  const shotEnv = { ...process.env, WEIGHT_WIDGET_SMOKE: path.join(shot, 'result.json'), NOTICE_SHOT: path.join(output, 'notice.png') };
+  delete shotEnv.ELECTRON_RUN_AS_NODE;
+  delete shotEnv.NOTICE_AUTO;
+  const shotRun = spawnSync(installed, [root], { cwd: root, windowsHide: true, encoding: 'utf8', timeout: 45000, env: shotEnv });
+  assert.equal(shotRun.status, 0, shotRun.stderr);
+  assert.ok(fs.existsSync(path.join(output, 'notice.png')), 'notice picture');
   const report = run(path.join(temp, 'accepted'), 'yes');
   assert.equal(JSON.parse(fs.readFileSync(report, 'utf8')).ok, true);
   console.log('Offscreen page checks passed. Captures:', output);
