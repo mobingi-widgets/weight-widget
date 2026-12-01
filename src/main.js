@@ -326,7 +326,7 @@ function openSettings() {
 let channel = null;
 function startAgent() {
   const agentLib = require('./shared/agent');
-  channel = agentLib.create({ app: 'weight-widget', name: NAME, version: app.getVersion(), dev: DEV,
+  channel = agentLib.create({ app: 'weight-widget', name: NAME, version: app.getVersion(), dev: DEV, dir: path.join(app.getPath('appData'), 'mobingi-agent'),
     log: (level, src, msg, detail) => { try { return applog?.log(level, src, msg, detail); } catch { return null; } },
     applog, consent: () => (cfg.notice || 0) >= consent.noticeVersion(__dirname),
     show: () => setShown(true), hide: () => setShown(false), updates: uui,
