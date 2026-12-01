@@ -25,7 +25,7 @@ async function capture(window, name) {
 
 async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGame, chooseFixture }) {
   const configFile = path.join(path.dirname(smoke), 'overlay.json');
-  assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).notice, 1);
+  assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).notice, 2);         // 이용 안내 2판 (AI 에이전트 창구, 12-02)
   assert.equal(win.isFocusable(), false);
   const runPage = (source) => win.webContents.executeJavaScript(source);
   chooseFixture({ phase: 'error', items: [], error: 'AI 커넥터를 확인해 주세요.' });

@@ -44,7 +44,7 @@ NAME = "무게추"
 APP_ID = "weight-widget"
 SIBLING = "mangho-scanner"            # an overlay beside it: src/shared/ must match its copy byte for byte
 KEY_LIKE = re.compile(r"(\.pem$|\.key$|minisign|\.credentials)", re.I)
-TEXT_EXT = (".js", ".html", ".css", ".json", ".md", ".py", ".ps1", ".bat", ".txt")
+TEXT_EXT = (".js", ".html", ".css", ".json", ".md", ".py", ".ps1", ".bat", ".cmd", ".txt")
 
 
 def leaks(text):
@@ -154,7 +154,7 @@ def build_app(build):
         "package.json", "src/main.js", "src/gamewin.ps1", "src/index.html", "src/notice.html", "assets/icon.png", "assets/tray.png",
         "src/connector.js", "src/model.js", "src/weights.json", "src/settings.html", "src/tip.html",
         "src/shared/updater.js", "src/shared/blake2b.js", "src/shared/apply-update.ps1", "src/shared/toast-ui.js",
-        "src/shared/notice.css", "src/shared/notice.js")]
+        "src/shared/notice.css", "src/shared/notice.js", "src/shared/agent.js", "src/shared/mobingi-agent.ps1", "src/shared/mobingi-agent.cmd")]
     for need in need:
         if not os.path.exists(os.path.join(app, need)):
             raise SystemExit("빌드 결과에 %s 없음: %s" % (need, app))
@@ -251,7 +251,7 @@ def not_ascii():
     for base, dirs, names in os.walk(HERE):
         dirs[:] = [d for d in dirs if d not in ("node_modules", "dist", "out") and not d.startswith(".")]
         for n in names:
-            if n.endswith((".bat", ".ps1")):
+            if n.endswith((".bat", ".cmd", ".ps1")):
                 with open(os.path.join(base, n), "rb") as fh:
                     if any(b > 127 for b in fh.read()):
                         bad.append(os.path.relpath(os.path.join(base, n), HERE))
