@@ -26,6 +26,7 @@ const autoreadLib = require('./autoread');
 const placeLib = require('./shared/place');
 const autostartLib = require('./shared/autostart');
 const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
+const agentCommands = require('./agent-commands');
 const { snapshot } = require('./connector');
 const defaults = indexDefaults(require('./weights.json').items);
 
@@ -319,6 +320,25 @@ function openSettings() {
   }).catch(() => { if (!card.isDestroyed()) card.destroy(); });
 }
 
+// the AI agent channel (user 2026-12-02, docs/agent-channel-design.md): always on - 127.0.0.1 standalone, or registered
+// in the mobingi-addon host (shared/agent.js decides). Commands: agent-commands.js (reads of the last snapshot, refresh
+// through autoread.js's cool-down, the auto-read interval).
+let channel = null;
+function startAgent() {
+  const agentLib = require('./shared/agent');
+  channel = agentLib.create({ app: 'weight-widget', name: NAME, version: app.getVersion(), dev: DEV,
+    log: (level, src, msg, detail) => { try { return applog?.log(level, src, msg, detail); } catch { return null; } },
+    applog, consent: () => (cfg.notice || 0) >= consent.noticeVersion(__dirname),
+    show: () => setShown(true), hide: () => setShown(false), updates: uui,
+    commands: agentCommands.create({ fail: agentLib.fail,
+      state: () => state,
+      weights: () => new Map(catalog(defaults, state.items, overrides).map((row) => [row.key, row.weight])),
+      read: () => reads.request('manual'),
+      intervals: autoreadLib.INTERVALS, autoRead: () => autoreadLib.interval(cfg.autoRead),
+      setAutoRead: (seconds) => saveCfg({ autoRead: seconds }) }) });
+  channel.start();
+}
+
 function setShown(on) {
   hidden = !on;
   if (hidden && modal()) settings.close();
@@ -547,6 +567,7 @@ else {
     tray.on('click', trayClick);
     tray.on('right-click', () => tray.popUpContextMenu(ctxmenu.toNative(menuItems(), menuAct)));
     startTracker();
+    startAgent();
     setInterval(() => { noGame.tick(!!game.found); void reads.tick(); }, 1000);
     uui.start();
     setTimeout(() => uui.afterStart(), 4000);      // "x.y.z로 업데이트됨" / "되돌렸습니다" once the toasts are up
@@ -554,4 +575,4 @@ else {
     await reads.request('start');
   }).catch((error) => { console.error(error.stack); app.exit(1); });
 }
-app.on('before-quit', () => { clearInterval(layerTimer); hit?.stop(); tracker?.kill(); applog?.close(); });
+app.on('before-quit', () => { channel?.stop(); clearInterval(layerTimer); hit?.stop(); tracker?.kill(); applog?.close(); });

@@ -6,7 +6,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/model.test.js test/connector.test.js && node test/zorder-plan.test.js && node test/autostart-host.test.js && node test/autoread.test.js && node test/dialog-place.test.js && node test/page.js",
+    "test": "node --test test/model.test.js test/connector.test.js test/agent.test.js && node test/zorder-plan.test.js && node test/autostart-host.test.js && node test/autoread.test.js && node test/dialog-place.test.js && node test/page.js",
     "test:page": "node test/page.js"
   },
   "devDependencies": {
