@@ -60,6 +60,15 @@
 - 켜면 다시 읽습니다(바로 하려면 ☰ → 다시 조회).
 - 한 번 읽은 뒤에 끊기면 마지막으로 읽은 화면을 그대로 둡니다.
 
+## AI 에이전트 창구
+
+- 이 PC 안(`127.0.0.1`)에서만 열리는 창구로, AI 에이전트가 명령줄 도구 `mobingi-agent`로 이 앱을 읽고 조작합니다. 늘 켜져 있습니다.
+- 앱을 켤 때마다 새 토큰을 만듭니다. 주소와 토큰은 `%APPDATA%\mobingi-agent\`에 두고 앱을 끄면 지웁니다.
+- 에이전트가 한 일은 앱 로그에 남습니다(비밀 값은 가림). 이용 안내 동의는 사람만 합니다.
+- 도구 위치: 설치 폴더 `resources\app\src\shared\mobingi-agent.cmd` — `mobingi-agent.cmd capabilities`로 할 수 있는 일을 봅니다.
+- 읽기: `summary` · `items` (마지막 조회 결과).
+- 조작: `refresh`(5초 안 다시 조회는 하지 않음) · `autoread`.
+
 ## ☰ 메뉴
 
 <img src="docs/img/menu.png" width="256" alt="☰ 메뉴">
