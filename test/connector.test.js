@@ -83,3 +83,9 @@ test('snapshot: the items and the bag weight (the integer field first)', async (
   assert.equal(none.inventory, null);
   await assert.rejects(snapshot(async () => ({ odd: true })), (e) => e.status === 'bad');
 });
+
+// the mobingi-addon host's game broker may answer these reads from a 5 s cache once the app says so - no read here
+// needs a fresh one (docs/game-broker-design.md)
+test('package.json declares the game broker cache (mobingi.gameCache 1)', () => {
+  assert.equal(require('../package.json').mobingi?.gameCache, 1);
+});
