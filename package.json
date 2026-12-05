@@ -7,7 +7,7 @@
   "mobingi": { "gameCache": 1 },
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/model.test.js test/connector.test.js test/agent-commands.test.js && node test/unit/agent.test.js && node test/zorder-plan.test.js && node test/autostart-host.test.js && node test/autoread.test.js && node test/dialog-place.test.js && node test/page.js",
+    "test": "node --test --test-timeout=120000 --test-force-exit test/model.test.js test/connector.test.js test/agent-commands.test.js && node test/unit/agent.test.js && node test/zorder-plan.test.js && node test/autostart-host.test.js && node test/autoread.test.js && node test/dialog-place.test.js && node test/page.js",
     "test:page": "node test/page.js"
   },
   "devDependencies": {
