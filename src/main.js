@@ -433,7 +433,7 @@ function createWindow() {
     transparent: true, hasShadow: false, resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
     title: NAME, icon: path.join(ASSETS, 'icon.png'), webPreferences: prefs() });
   win.setAlwaysOnTop(true, 'screen-saver');
-  win.setIgnoreMouseEvents(true, { forward: true });
+  win.setIgnoreMouseEvents(true);
   win.setOpacity(cfg.opacity || 1);
   safePage(win);
   if (smoke) win.webContents.on('console-message', (event) => {
@@ -454,7 +454,7 @@ function createWindow() {
     sample: (point) => lock.sample(point), locked: () => lock.locked(),
     set: (on) => {
       interactive = on;
-      win.setIgnoreMouseEvents(!on, { forward: true });
+      win.setIgnoreMouseEvents(!on);
       if (!on && !smoke) tip?.show(null);
     } });
   dock = dockLib.create({ win, name: smoke ? 'weight-widget-test' : 'weight-widget', title: NAME, gameRect, appMode: () => !gameRect(),
