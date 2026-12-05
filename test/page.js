@@ -13,6 +13,18 @@ const installed = [
 ].find((candidate) => candidate && fs.existsSync(candidate));
 if (!installed) throw new Error('Electron is required (WEIGHT_WIDGET_ELECTRON or local dependencies).');
 
+// devmark (marks any window a dev run opens): MOBINGI_DEVMARK = the path of the script (MOBINGI_DEVMARK_TEXT its label),
+// else the workspace's tools/dev/devmark.js next to this app. A value that is not a file stops here, once.
+const marker = (() => {
+  const given = process.env.MOBINGI_DEVMARK;
+  if (given) {
+    if (!fs.existsSync(given)) throw new Error(`MOBINGI_DEVMARK는 devmark.js의 경로여야 합니다 (없는 파일: ${given}) - 안내 글은 MOBINGI_DEVMARK_TEXT`);
+    return given;
+  }
+  const sibling = path.join(root, '..', 'tools', 'dev', 'devmark.js');
+  return fs.existsSync(sibling) ? sibling : null;
+})();
+
 const output = path.resolve(root, 'artifacts', 'overlay-style');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'weight-widget-page-'));
 function run(folder, accept) {
@@ -26,10 +38,9 @@ function run(folder, accept) {
   delete env.NOTICE_SHOT;
   delete env.ELECTRON_RUN_AS_NODE;
   if (accept === 'yes') env.WEIGHT_WIDGET_CAPTURE = output;
-  const marker = path.join(root, '..', 'tools', 'dev', 'devmark.js');
-  if (fs.existsSync(marker)) {
+  if (marker) {
     env.NODE_OPTIONS = '--require "' + marker.replace(/\\/g, '/') + '"';
-    env.DEV_MARK = 'Weight Widget / offscreen';
+    env.DEV_MARK = process.env.MOBINGI_DEVMARK_TEXT || 'Weight Widget / offscreen';
   }
   const result = spawnSync(installed, [root], { cwd: root, env, windowsHide: true, encoding: 'utf8', timeout: 45000 });
   if (result.error || result.status !== 0 || result.stderr?.includes('offscreen: a window reached the screen')) {
