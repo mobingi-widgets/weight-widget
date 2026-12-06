@@ -7,7 +7,7 @@ const { createInterface } = require('node:readline');
 
 const smoke = process.env.WEIGHT_WIDGET_SMOKE;
 if (smoke) require('./shared/offscreen').install();
-const { app, BrowserWindow, screen, ipcMain, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, nativeImage, dialog } = require('electron');
 const ctxmenu = require('./shared/ctxmenu');
 const dockLib = require('./shared/dock');
 const hitpoll = require('./shared/hitpoll');
@@ -28,6 +28,7 @@ const autostartLib = require('./shared/autostart');
 const { catalog, indexDefaults, cleanOverrides, validWeight } = require('./model');
 const agentCommands = require('./agent-commands');
 const { snapshot } = require('./connector');
+const cli = require('./findcli');
 const defaults = indexDefaults(require('./weights.json').items);
 
 const NAME = '무게추';
@@ -216,7 +217,7 @@ function publishState() {
 function connectorText(error) {
   switch (error.status) {
     case 'off': return error.reason === 'game_off' ? '게임이 꺼져 있습니다.' : '게임 설정의 ‘MM AI 에이전트 활성화’가 꺼져 있습니다.';
-    case 'noexe': return 'MabinogiMobile_CLI.exe를 찾지 못했습니다.';
+    case 'noexe': return 'AI 커넥터를 찾지 못했습니다 · ☰ → 커넥터 위치 지정…';
     case 'blocked': return '게임에 AI 에이전트 확인 창이 떠 있습니다.';
     case 'timeout': return 'AI 커넥터 응답이 없습니다.';
     default: return 'AI 커넥터 응답이 없습니다.';
@@ -239,7 +240,7 @@ async function refresh(kind) {
   } catch (error) {
     // the connector off (exit 5) is quiet: a dim mark, why in its tooltip, one info line in the log - no "!"
     const off = error.status === 'off';
-    state = { ...state, phase: off ? 'off' : 'error', error: connectorText(error) };
+    state = { ...state, phase: off ? 'off' : 'error', error: connectorText(error), noexe: error.status === 'noexe' };
     if (loud || before.phase !== state.phase || before.error !== state.error) {
       logLine(off ? 'info' : 'warn', '보관처를 조회하지 못했습니다', `${error.status || 'bad'} · ${error.message}`);
     }
@@ -249,6 +250,29 @@ async function refresh(kind) {
     JSON.stringify([before.items, before.inventory]) === JSON.stringify([state.items, state.inventory]);
   if (!same) { publishState(); updateTray(); }
   return result;
+}
+
+// ☰ → 커넥터 위치 지정… (user 12-06): the user points at MabinogiMobile_CLI.exe - kept in the settings (cfg.cliPath),
+// tried right after MOBINGI_CLI (findcli.js). Another file is not kept (a toast says so); no 'none' - pick again.
+let picking = false;
+async function pickCli() {
+  if (picking) return;
+  picking = true;
+  try {
+    tip?.show(null);
+    const r = await cli.pick(dialog, win && !win.isDestroyed() ? win : null, cfg.cliPath || null);
+    if (!r) return;
+    if (r.wrong) { toast?.notify({ text: `${cli.EXE}를 골라 주세요`, level: 'warn' }); return; }
+    saveCfg({ cliPath: r.path });
+    cli.setChosen(() => cfg.cliPath || null);
+    logLine('info', '커넥터 위치 지정', r.path);
+    const read = await reads.request('manual');          // (within the 5 s cool-down: as soon as it allows)
+    if (read.ago !== undefined) setTimeout(() => void reads.request('manual'), autoreadLib.COOL_MS - read.ago + 50);
+  } catch (error) {
+    logLine('warn', '커넥터 위치 지정 실패', String(error?.message || error));
+  } finally {
+    picking = false;
+  }
 }
 
 // ☰ 다시 조회: within the 5 s cool-down only "N초 전 조회했습니다"
@@ -269,6 +293,7 @@ function startTracker() {
     try { next = JSON.parse(line); } catch { return; }
     if (next.type === 'keys') { keys.feed(next); return; }
     if (next.type === 'zorder') { zorder.reply(next); return; }     // (the windows' real order: shared/zorder.js)
+    if (next.found && !game.found) cli.forget();      // the game just came: a 'not found' is looked at again now
     game = next;
     noGame?.tick(!!game.found);
     place();
@@ -348,12 +373,14 @@ function setShown(on) {
 }
 function menuItems() {
   return [
+    ...(state.phase === 'error' && state.noexe ? [{ id: 'cli-pick', type: 'item', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…' }] : []),
     ...(lock?.topItems() ?? []),
     { type: 'title', label: '무게추' },
     { id: 'refresh', type: 'item', label: '다시 조회', disabled: reads.busy(), tip: 'AI 커넥터에서 세 보관처와 가방 무게를 읽습니다.' },
     { id: 'autoread', type: 'segment', label: '자동 조회', tip: '보관처를 다시 읽는 간격 — 게임이나 AI 커넥터가 꺼져 있으면 쉼',
       options: autoreadLib.INTERVALS.map((n) => ({ id: String(n), label: n + '초', on: autoreadLib.interval(cfg.autoRead) === n })) },
     { id: 'settings', type: 'item', label: '아이템 무게 설정', tip: '기본값을 확인하거나 개당 무게를 보정합니다.' },
+    { id: 'cli-pick', type: 'item', label: '커넥터 위치 지정…', tip: cfg.cliPath ? `지정: ${cfg.cliPath}` : '' },
     { type: 'sep' },
     { id: 'scale', type: 'stepper', label: '배율', value: cfg.scale, unit: '%', ...SCALE, tip: '위젯·메뉴·설정 창 전체 크기' },
     { id: 'text', type: 'stepper', label: '글자', value: cfg.text, unit: '%', ...TEXT, tip: '트리맵과 보관처의 글자 크기' },
@@ -415,6 +442,7 @@ function menuAct(id, option) {
   if (id === 'notice') setImmediate(() => void askNotice('view'));
   if (id === 'applog') setImmediate(() => openLog());
   if (id === 'refresh') void readNow();
+  if (id === 'cli-pick') setImmediate(() => void pickCli());
   if (id === 'settings') setImmediate(() => { setShown(true); openSettings(); });
   if (id === 'visibility') setShown(hidden);
   if (id === 'quit') app.quit();
@@ -516,7 +544,8 @@ else {
     cfg = load('overlay.json', {});
     cfg = { ...cfg, scale: stepped(cfg.scale, SCALE), text: stepped(cfg.text, TEXT), opacity: [0.9, 0.8, 0.7, 0.6].includes(cfg.opacity) ? cfg.opacity : 1,
       noGame: cfg.noGame === 'window' ? 'window' : 'hide', autostart: cfg.autostart === true, lockSmall: cfg.lockSmall === true,
-      autoRead: autoreadLib.interval(cfg.autoRead) };
+      autoRead: autoreadLib.interval(cfg.autoRead), cliPath: typeof cfg.cliPath === 'string' && cfg.cliPath ? cfg.cliPath : null };
+    cli.setChosen(() => cfg.cliPath || null);
     uui = makeUpdateUi();
     if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }
     if (process.env.MOBINGI_UPDATE_SELFTEST) { await uui.selfTest(process.env.MOBINGI_UPDATE_SELFTEST); return; }
