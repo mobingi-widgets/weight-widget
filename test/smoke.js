@@ -23,7 +23,7 @@ async function capture(window, name) {
   fs.writeFileSync(path.join(output, name + '.png'), (await window.webContents.capturePage()).toPNG());
 }
 
-async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGame, chooseFixture }) {
+async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGame, chooseFixture, setCliPath }) {
   const configFile = path.join(path.dirname(smoke), 'overlay.json');
   assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).notice, 2);         // 이용 안내 2판 (AI 에이전트 창구, 12-02)
   assert.equal(win.isFocusable(), false);
@@ -109,6 +109,24 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   assert.equal(savedDisplay.scale, 110);
   assert.equal(savedDisplay.text, 110);
   await runMenu("window.ctx.pick('__close')");
+  await sleep(300);
+
+  // 커넥터를 찾지 못할 때 (user 12-06): the ⚠ line first (red, opens the picker), the item always - "지정: <경로>"
+  setCliPath('D:\\Games\\MabinogiMobile\\MabinogiMobile_CLI.exe');
+  chooseFixture({ phase: 'error', noexe: true, items: fixture, inventory: { current: 9, max: 45 }, updatedAt: Date.now(),
+    error: 'AI 커넥터를 찾지 못했습니다 · ☰ → 커넥터 위치 지정…' });
+  await openMenu();
+  const noexeMenu = await waitFor(menu, 'menu (no connector)');
+  const runNoexe = (source) => noexeMenu.webContents.executeJavaScript(source);
+  await waitFor(() => runNoexe("(document.querySelector('.row')?.textContent || '').includes('AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…')"), 'the ⚠ line first');
+  assert.equal(await runNoexe("document.querySelector('.row').classList.contains('warn')"), true);
+  await runNoexe("[...document.querySelectorAll('.row')].find((r) => r.textContent.trim() === '커넥터 위치 지정…').dispatchEvent(new MouseEvent('mouseenter'))");
+  await waitFor(() => runNoexe("document.getElementById('hint').textContent.startsWith('지정: D:')"), '지정: <경로>');
+  await capture(noexeMenu, 'menu-noexe');
+  await runNoexe("window.ctx.pick('__close')");
+  await sleep(300);
+  setCliPath(null);
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
 
   await runPage("document.querySelector('[data-location=account_storage]').click()");
   await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'account storage');

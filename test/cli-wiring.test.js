@@ -24,6 +24,6 @@ test('the game window appearing forgets a "not found" before the read it brings'
 
 test('☰: the item always, the warning line only for a connector not found', () => {
   assert.match(main, /\{ id: 'cli-pick', type: 'item', label: '커넥터 위치 지정…', tip: cfg\.cliPath \? `지정: \$\{cfg\.cliPath\}` : '' \}/);
-  assert.match(main, /state\.noexe \? \[\{ id: 'cli-pick', type: 'item', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…' \}\]/);
+  assert.match(main, /state\.noexe \? \[\{ id: 'cli-pick', type: 'item', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…', warn: true \}\]/);
   assert.match(main, /if \(id === 'cli-pick'\) setImmediate\(\(\) => void pickCli\(\)\);/);
 });

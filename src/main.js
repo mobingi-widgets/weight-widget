@@ -373,7 +373,7 @@ function setShown(on) {
 }
 function menuItems() {
   return [
-    ...(state.phase === 'error' && state.noexe ? [{ id: 'cli-pick', type: 'item', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…' }] : []),
+    ...(state.phase === 'error' && state.noexe ? [{ id: 'cli-pick', type: 'item', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…', warn: true }] : []),
     ...(lock?.topItems() ?? []),
     { type: 'title', label: '무게추' },
     { id: 'refresh', type: 'item', label: '다시 조회', disabled: reads.busy(), tip: 'AI 커넥터에서 세 보관처와 가방 무게를 읽습니다.' },
@@ -586,7 +586,8 @@ else {
       await require('../test/smoke').run({ win, settings: () => settings, menu: () => menu?.window(), smoke,
         tip: tip.window, toast: toast.window, raise, lock,
         setGame: (next) => { game = next; place(); },
-        chooseFixture: (snapshot) => { state = snapshot; publishState(); } });
+        chooseFixture: (snapshot) => { state = snapshot; publishState(); },
+        setCliPath: (p) => { cfg = { ...cfg, cliPath: p }; } });
       app.quit();
       return;
     }
