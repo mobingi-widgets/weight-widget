@@ -2,7 +2,7 @@
 // workspace): the items in the three storages (get_items) and the bag's weight (get_inventory).
 // - Reads only: ALLOWED holds the two free reads this app sends - anything else, above all the paid execute_*, is
 //   refused here, before a process starts.
-// - The exe: findcli.js (MOBINGI_CLI, the registry's install folder, a running game's folder, Program Files (x86) on
+// - The exe: shared/findcli.js (MOBINGI_CLI, the registry's install folder, a running game's folder, Program Files (x86) on
 //   C: - F:, PATH - the same file in 숙제도우미 and 극악무도한 자동화); a 'noexe' says where it looked.
 // - A body (none is sent today): ASCII as it is, anything else as base64:<utf-8> - Windows eats Korean in argv.
 // - A failure throws { status }: 'off' (exit 5 - the game's "MM AI 에이전트 활성화" off, or no game: quiet),
@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { readItems } = require('./model');
-const cli = require('./findcli');
+const cli = require('./shared/findcli');
 
 const ALLOWED = new Set(['get_items', 'get_inventory']);
 const LAST_PATH = () => path.join(process.env.LOCALAPPDATA || '', 'MabinogiMobileCLI', 'last-response.json');
