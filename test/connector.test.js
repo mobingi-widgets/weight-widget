@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runCli, snapshot, findExe, encodeBody, ALLOWED, DEFAULT_EXES } = require('../src/connector');
+const { runCli, snapshot, encodeBody, ALLOWED } = require('../src/connector');
 
 const NO_LAST = path.join(os.tmpdir(), 'weight-widget-test-no-such-file.json');
 // a stand-in execFile: records what it was asked, answers (err, stdout)
@@ -26,11 +26,14 @@ test('only the two free reads are allowed - anything else is refused before a pr
   assert.equal(f.calls.length, 0);
 });
 
-test('the exe: MOBINGI_CLI, else the game folder on C: - F:, else PATH', () => {
-  assert.equal(findExe({ MOBINGI_CLI: 'X:\\cli.exe' }, (p) => p === 'X:\\cli.exe'), 'X:\\cli.exe');
-  assert.equal(findExe({ MOBINGI_CLI: 'X:\\gone.exe' }, (p) => p === DEFAULT_EXES[1]), DEFAULT_EXES[1]);
-  assert.equal(findExe({}, () => false), 'MabinogiMobile_CLI.exe');
-  assert.match(DEFAULT_EXES[0], /^C:\\Program Files \(x86\)\\MabinogiMobile\\MabinogiMobile_CLI\.exe$/);
+// where the exe is: findcli.js (its own test); here only that a read uses it and a missing one says where it looked
+test('the exe comes from findcli; a missing one is noexe with where it looked', async () => {
+  const f = fake(() => [Object.assign(new Error('spawn'), { code: 'ENOENT' })]);
+  const error = await runCli('get_items', { lastPath: NO_LAST, execFileImpl: f.impl, locate: async () => 'MabinogiMobile_CLI.exe',
+    searched: () => '찾아본 곳: 레지스트리 없음 · PATH' }).catch((e) => e);
+  assert.equal(f.calls[0].exe, 'MabinogiMobile_CLI.exe');
+  assert.equal(error.status, 'noexe');
+  assert.equal(error.message, 'MabinogiMobile_CLI.exe를 찾지 못함 · 찾아본 곳: 레지스트리 없음 · PATH');
 });
 
 test('a body: ASCII as it is, Korean as base64 of its UTF-8', async () => {
