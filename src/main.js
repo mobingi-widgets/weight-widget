@@ -260,11 +260,12 @@ async function pickCli() {
   picking = true;
   try {
     tip?.show(null);
-    const r = await cli.pick(dialog, win && !win.isDestroyed() ? win : null, cfg.cliPath || null);
-    if (!r) return;
+    // inside mobingi-addon the host's one path: its picker (its toast for another file); the app's own cliPath unused
+    const host = cli.hostCli();
+    const r = host ? await host.pick() : await cli.pick(dialog, win && !win.isDestroyed() ? win : null, cfg.cliPath || null);
+    if (!r || r.picked === false) return;
     if (r.wrong) { toast?.notify({ text: `${cli.EXE}를 골라 주세요`, level: 'warn' }); return; }
-    saveCfg({ cliPath: r.path });
-    cli.setChosen(() => cfg.cliPath || null);
+    if (!host) { saveCfg({ cliPath: r.path }); cli.setChosen(() => cfg.cliPath || null); }
     logLine('info', '커넥터 위치 지정', r.path);
     const read = await reads.request('manual');          // (within the 5 s cool-down: as soon as it allows)
     if (read.ago !== undefined) setTimeout(() => void reads.request('manual'), autoreadLib.COOL_MS - read.ago + 50);
@@ -380,7 +381,7 @@ function menuItems() {
     { id: 'autoread', type: 'segment', label: '자동 조회', tip: '보관처를 다시 읽는 간격 — 게임이나 AI 커넥터가 꺼져 있으면 쉼',
       options: autoreadLib.INTERVALS.map((n) => ({ id: String(n), label: n + '초', on: autoreadLib.interval(cfg.autoRead) === n })) },
     { id: 'settings', type: 'item', label: '아이템 무게 설정', tip: '기본값을 확인하거나 개당 무게를 보정합니다.' },
-    { id: 'cli-pick', type: 'item', label: '커넥터 위치 지정…', tip: cfg.cliPath ? `지정: ${cfg.cliPath}` : '' },
+    { id: 'cli-pick', type: 'item', label: '커넥터 위치 지정…', tip: cli.shownPath(cfg.cliPath) ? `지정: ${cli.shownPath(cfg.cliPath)}` : '' },
     { type: 'sep' },
     { id: 'scale', type: 'stepper', label: '배율', value: cfg.scale, unit: '%', ...SCALE, tip: '위젯·메뉴·설정 창 전체 크기' },
     { id: 'text', type: 'stepper', label: '글자', value: cfg.text, unit: '%', ...TEXT, tip: '트리맵과 보관처의 글자 크기' },
