@@ -118,7 +118,7 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await openMenu();
   const noexeMenu = await waitFor(menu, 'menu (no connector)');
   const runNoexe = (source) => noexeMenu.webContents.executeJavaScript(source);
-  await waitFor(() => runNoexe("(document.querySelector('.row')?.textContent || '').includes('AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…')"), 'the ⚠ line first');
+  await waitFor(() => runNoexe("(document.querySelector('.row')?.textContent || '').trim() === '⚠ AI 커넥터를 찾지 못했습니다'"), 'the ⚠ line first');
   assert.equal(await runNoexe("document.querySelector('.row').classList.contains('warn')"), true);
   await runNoexe("[...document.querySelectorAll('.row')].find((r) => r.textContent.trim() === '커넥터 위치 지정…').dispatchEvent(new MouseEvent('mouseenter'))");
   await waitFor(() => runNoexe("document.getElementById('hint').textContent.startsWith('지정: D:')"), '지정: <경로>');
