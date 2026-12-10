@@ -132,6 +132,12 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await waitFor(() => runPage("document.querySelector('#total').textContent === '1'"), 'account storage');
   assert.equal(await runPage("document.querySelectorAll('.tile[data-group=unaccounted]').length"), 0);   // (a storage: no whole weight)
   // 잠금 때 작게: the one line - the bag N %, the storages their known weight
+  // (the bag's grid first: reads that come while it is small must not leave it cut into one row - user 12-10)
+  await runPage("document.querySelector('[data-location=inventory]').click()");
+  await waitFor(() => runPage("document.querySelectorAll('.tile').length === 5"), 'bag grid before small');
+  const tileBoxes = "JSON.stringify([...document.querySelectorAll('.tile')].map((t) => [t.dataset.key, t.style.left, t.style.top, t.style.width, t.style.height]))";
+  const bagGrid = await runPage(tileBoxes);
+  assert.ok(new Set(JSON.parse(bagGrid).map((box) => box[2])).size > 1, 'the bag grid has more than one row');
   const fullBounds = win.getBounds();
   // (the size main.js gives it - MINI 290 x 30 at this zoom)
   win.setBounds({ ...fullBounds, width: Math.round(290 * win.webContents.getZoomFactor()), height: Math.round(30 * win.webContents.getZoomFactor()) });
@@ -159,9 +165,15 @@ async function run({ win, settings, menu, smoke, tip, toast, raise, lock, setGam
   await capture(win, 'mini-lost');
   chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
   await waitFor(() => runPage("!document.querySelector('#mini').classList.contains('lost')"), 'small line back');
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
+  await sleep(150);
+  chooseFixture({ phase: 'ready', updatedAt: Date.now(), items: fixture, inventory: { current: 9, max: 45 } });
+  await sleep(150);
+  assert.equal(await runPage("document.querySelectorAll('.tile').length"), 0, 'no tiles cut while small');
   win.webContents.send('weight-state', { type: 'mini', on: false });
   win.setBounds(fullBounds);
   await waitFor(() => runPage("!document.body.classList.contains('mini')"), 'small line off');
+  await waitFor(async () => await runPage(tileBoxes) === bagGrid, 'the bag grid as it was, not one row');
 
   // 그 외 N종 (user 2026-11-30): 80 items in a storage - 35 tiles and 그 외 45종; clicked: that group alone (35 and
   // 그 외 10종), again: the last 10; "‹ 전체" back to the top

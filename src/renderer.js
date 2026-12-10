@@ -3,6 +3,7 @@
 const api = window.weightWidget;
 const $ = (id) => document.getElementById(id);
 const map = $('map');
+let laidOut = null;                // the map size the tiles were last cut for (render)
 const format = Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 });
 const percent = Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 });
 let state = { phase: 'loading', items: [], weights: [] };
@@ -211,9 +212,18 @@ function render() {
   }
   $('blank').hidden = true;
   map.hidden = false;
+  // 잠금 때 작게 hides #root: no size to split by (every cut would go one way - one row, user 12-10); drawn when it shows
+  if (!map.clientWidth || !map.clientHeight) { laidOut = null; return; }
+  laidOut = map.clientWidth + 'x' + map.clientHeight;
   split(tiles, 0, 0, 100, 100);
   select(tiles.find((item) => item.key === selected) || tiles[0]);
 }
+// the map's size changed since the tiles were cut (back from 잠금 때 작게, a new width): cut again
+new ResizeObserver(() => {
+  if (!state.updatedAt || map.hidden || !map.clientWidth || !map.clientHeight) return;
+  if (laidOut === map.clientWidth + 'x' + map.clientHeight) return;
+  render();
+}).observe(map);
 
 for (const button of document.querySelectorAll('[data-location]')) button.onclick = () => { selectedLocation = button.dataset.location; selected = null; depth = 0; render(); };
 for (const button of document.querySelectorAll('[data-mode]')) button.onclick = () => { mode = button.dataset.mode; chosenMode = true; depth = 0; render(); };
@@ -250,7 +260,13 @@ api.subscribe((next) => {
   // a newer release is out: a dot on the ☰ (installing is in its menu)
   if (next.type === 'update') { $('menu').classList.toggle('upd', !!next.version); return; }
   // 잠금 때 작게 on/off (main.js: locked with the option on) - the window is resized there
-  if (next.type === 'mini') { document.body.classList.toggle('mini', !!next.on); $('mini').hidden = !next.on; showTip(null); return; }
+  if (next.type === 'mini') {
+    document.body.classList.toggle('mini', !!next.on);
+    $('mini').hidden = !next.on;
+    showTip(null);
+    if (!next.on) render();           // reads while it was small left the map uncut (render above)
+    return;
+  }
   if (next.type) return;
   document.documentElement.style.setProperty('--font-scale', String(next.text / 100));
   state = next;
