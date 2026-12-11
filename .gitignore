@@ -4,3 +4,4 @@
 # the DB extraction script is never kept, published or shipped (user 2026-11-30: the DB yes, the script no)
 /scripts/extract_*
 /dist/
+__pycache__/
