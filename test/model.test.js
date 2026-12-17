@@ -34,13 +34,12 @@ test('Unity colors carry through with a plain search name and the existing overr
   assert.deepEqual(item.nameRuns, [{ text: '가상 ', color: '#ffc448' }, { text: '재료', color: '#ffc448' }]);
 });
 
-test('the imported DB treats all three conflicting weights as zero and honors overrides', () => {
+test('the imported DB treats both conflicting weights as zero and honors overrides', () => {
   const shipped = require('../src/weights.json').items;
   const defaults = indexDefaults(shipped);
   const conflicts = [
     ['봇 테스트용 아이템', 'QuickSlot'],
     ['싸움꾼 병아리 변신 달걀', 'Toy'],
-    ['특제 얼음 딸기주스', 'Quest'],
   ];
   for (const [name, category] of conflicts) {
     const [item] = readItems([{ ...raw, DisplayName: '<color=#ffc448>' + name + '</color>', Category: category }]);
@@ -49,6 +48,10 @@ test('the imported DB treats all three conflicting weights as zero and honors ov
     assert.equal(overridden.base, 0);
     assert.equal(overridden.weight, 0.25);
   }
+  // one of its two rows went with season 3 (12-17): no conflict any more
+  assert.equal(defaults('Quest', '특제 얼음 딸기주스').weight, 0.5);
+  // season 3: materials and equipment new in the client
+  assert.equal(defaults('Ingredient', '흑철강괴').weight > 0, true);
   assert.equal(defaults('Ingredient', '철광석').weight, 0.1);
   assert.equal(defaults('Ingredient', '토마토').weight, 0.1);
   assert.equal(defaults('Quest', '토마토').weight, 0);
